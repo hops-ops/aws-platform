@@ -1,0 +1,48 @@
+# code: language=yaml
+# yaml-language-server: $schema=../../.up/json/models/index.schema.json
+#
+# IstioStack
+# ===========
+# Istio service mesh (istio-base, istiod, gateways).
+# Rendered when enabled and cluster is ready.
+# Must be ready before KnativeStack can render.
+
+{{- if $state.platform.render.istio }}
+{{- $p := $state.platform }}
+{{- $cfg := $state.spec.effective.config.istio }}
+{{- $pt := $cfg.passthrough }}
+---
+apiVersion: hops.ops.com.ai/v1alpha1
+kind: IstioStack
+metadata:
+  name: {{ $p.name }}-istio
+  annotations:
+    {{ setResourceNameAnnotation "istio" }}
+  labels: {{ $p.labels | toJson }}
+spec:
+  managementPolicies: {{ toJson $p.managementPolicies }}
+  clusterName: {{ $p.clusterName }}
+  labels: {{ $p.labels | toJson }}
+  providerConfigRef:
+    name: {{ $p.helmProviderConfig.name }}
+    kind: {{ $p.helmProviderConfig.kind }}
+  {{- if $pt.namespace }}
+  namespace: {{ $pt.namespace }}
+  {{- end }}
+  {{- if $pt.base }}
+  base:
+    {{- toYaml $pt.base | nindent 4 }}
+  {{- end }}
+  {{- if $pt.istiod }}
+  istiod:
+    {{- toYaml $pt.istiod | nindent 4 }}
+  {{- end }}
+  {{- if $pt.gateways }}
+  gateways:
+    {{- toYaml $pt.gateways | nindent 4 }}
+  {{- end }}
+  {{- if $pt.egress }}
+  egress:
+    {{- toYaml $pt.egress | nindent 4 }}
+  {{- end }}
+{{- end }}

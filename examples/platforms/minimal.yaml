@@ -1,0 +1,17 @@
+apiVersion: aws.hops.ops.com.ai/v1alpha1
+kind: Platform
+metadata:
+  name: dev-cluster
+  namespace: default
+spec:
+  # Required: cluster identity
+  clusterName: dev-cluster
+  region: us-east-1
+  accountId: "123456789012"
+
+  # Cluster config (defaults: k8s 1.31, private access, encryption enabled)
+  cluster:
+    version: "1.31"
+
+  # Only base stack enabled by default (AWS LB Controller)
+  # All other stacks default to enabled: false

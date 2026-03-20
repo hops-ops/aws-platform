@@ -1,0 +1,42 @@
+apiVersion: meta.dev.upbound.io/v2alpha1
+kind: Project
+metadata:
+  name: aws-platform
+spec:
+  dependsOn:
+  - apiVersion: pkg.crossplane.io/v1
+    kind: Function
+    package: xpkg.crossplane.io/crossplane-contrib/function-auto-ready
+    version: '>=v0.6.0'
+  - apiVersion: pkg.crossplane.io/v1
+    kind: Configuration
+    package: ghcr.io/hops-ops/aws-auto-eks-cluster
+    version: '>=v0.1.0'
+  - apiVersion: pkg.crossplane.io/v1
+    kind: Configuration
+    package: ghcr.io/hops-ops/aws-platform-config
+    version: '>=v0.1.0'
+  description: |
+    Platform XRD - Creates an AWS EKS cluster and configures it with optional
+    stacks for base infrastructure, secrets, DNS, GitOps, Crossplane, Istio,
+    Knative, PostgreSQL, and observability.
+  license: Apache-2.0
+  maintainer: Patrick Lee Scott <pat@patscott.io>
+  readme: |
+    # aws-platform
+
+    Creates a complete AWS EKS platform by composing:
+    - **AutoEKSCluster** - EKS cluster with Auto Mode
+    - **BaseStack** - AWS Load Balancer Controller
+    - **SecretStack** - External Secrets with AWS Pod Identity
+    - **DNSStack** - ExternalDNS + CertManager
+    - **GitopsStack** - ArgoCD + GitHub repo
+    - **CrossplaneStack** - Crossplane core + providers
+    - **IstioStack** - Istio service mesh
+    - **KnativeStack** - Knative Serving/Eventing
+    - **PSQLStack** - StackGres + Atlas Operator
+    - **ObserveStack** - Prometheus, Loki, Tempo, Grafana
+
+    Each stack is independently enabled via `spec.config.<stack>.enabled`.
+  repository: ghcr.io/hops-ops/aws-platform
+  source: github.com/hops-ops/aws-platform

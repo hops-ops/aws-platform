@@ -1,0 +1,69 @@
+# code: language=yaml
+# yaml-language-server: $schema=../../.up/json/models/index.schema.json
+#
+# ObserveStack (AWS)
+# ===================
+# Prometheus, Loki, Tempo, k8s-monitoring, Grafana Operator
+# with AWS Pod Identity for OpenCost billing.
+# Rendered when enabled and cluster is ready.
+
+{{- if $state.platform.render.observe }}
+{{- $p := $state.platform }}
+{{- $cfg := $state.spec.effective.config.observe }}
+{{- $pt := $cfg.passthrough }}
+---
+apiVersion: aws.hops.ops.com.ai/v1alpha1
+kind: ObserveStack
+metadata:
+  name: {{ $p.name }}-observe
+  annotations:
+    {{ setResourceNameAnnotation "observe" }}
+  labels: {{ $p.labels | toJson }}
+spec:
+  managementPolicies: {{ toJson $p.managementPolicies }}
+  clusterName: {{ $p.clusterName }}
+  labels: {{ $p.labels | toJson }}
+  helmProviderConfigRef:
+    name: {{ $p.helmProviderConfig.name }}
+    kind: {{ $p.helmProviderConfig.kind }}
+  kubernetesProviderConfigRef:
+    name: {{ $p.kubernetesProviderConfig.name }}
+    kind: {{ $p.kubernetesProviderConfig.kind }}
+  awsProviderConfigRef:
+    name: {{ $p.providerConfig.name }}
+    kind: {{ $p.providerConfig.kind }}
+  aws:
+    region: {{ $p.region }}
+    {{- if $state.spec.effective.permissionsBoundary }}
+    permissionsBoundaryArn: {{ $state.spec.effective.permissionsBoundary | quote }}
+    {{- end }}
+    tags:
+      {{- toYaml $p.tags | nindent 6 }}
+  {{- if $pt.namespace }}
+  namespace: {{ $pt.namespace }}
+  {{- end }}
+  {{- if $pt.storageClassDefaults }}
+  storageClassDefaults:
+    {{- toYaml $pt.storageClassDefaults | nindent 4 }}
+  {{- end }}
+  {{- if $pt.kubePrometheusStack }}
+  kubePrometheusStack:
+    {{- toYaml $pt.kubePrometheusStack | nindent 4 }}
+  {{- end }}
+  {{- if $pt.loki }}
+  loki:
+    {{- toYaml $pt.loki | nindent 4 }}
+  {{- end }}
+  {{- if $pt.tempo }}
+  tempo:
+    {{- toYaml $pt.tempo | nindent 4 }}
+  {{- end }}
+  {{- if $pt.k8sMonitoring }}
+  k8sMonitoring:
+    {{- toYaml $pt.k8sMonitoring | nindent 4 }}
+  {{- end }}
+  {{- if $pt.grafanaOperator }}
+  grafanaOperator:
+    {{- toYaml $pt.grafanaOperator | nindent 4 }}
+  {{- end }}
+{{- end }}

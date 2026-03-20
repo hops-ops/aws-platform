@@ -1,0 +1,31 @@
+# code: language=yaml
+# yaml-language-server: $schema=../../.up/json/models/index.schema.json
+#
+# Platform Status
+# ================
+# Outputs status from $state.status (computed in 011-state-status.yaml.gotmpl).
+
+{{- $xr := getCompositeResource . }}
+{{- $s := $state.status }}
+---
+apiVersion: {{ $xr.apiVersion }}
+kind: {{ $xr.kind }}
+status:
+  ready: {{ $s.ready }}
+
+  cluster:
+    ready: {{ $s.cluster.ready }}
+    {{- if $s.cluster.endpoint }}
+    endpoint: {{ $s.cluster.endpoint }}
+    {{- end }}
+    {{- if $s.cluster.oidc }}
+    oidc: {{ $s.cluster.oidc }}
+    {{- end }}
+
+  {{- if gt (len $s.stacks) 0 }}
+  stacks:
+    {{- range $name, $stack := $s.stacks }}
+    {{ $name }}:
+      ready: {{ $stack.ready }}
+    {{- end }}
+  {{- end }}

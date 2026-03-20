@@ -1,0 +1,16 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["local>hops-ops/renovate-config"],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "fileMatch": ["^upbound\\.yaml$"],
+      "matchStrings": [
+        "package:\\s*ghcr\\.io/(?<depName>hops-ops/[^\\s]+)\\s+version:\\s*'>=v(?<currentValue>[^']+)'"
+      ],
+      "datasourceTemplate": "docker",
+      "registryUrlTemplate": "https://ghcr.io",
+      "extractVersionTemplate": "^v(?<version>.*)$"
+    }
+  ]
+}

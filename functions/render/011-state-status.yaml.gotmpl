@@ -1,0 +1,71 @@
+# code: language=yaml
+# yaml-language-server: $schema=../../.up/json/models/index.schema.json
+#
+# Computed State: Status
+# ======================
+# Computes status values for the Platform XRD.
+
+{{- $eff := $state.spec.effective }}
+{{- $obs := $state.observed }}
+{{- $cfg := $eff.config }}
+
+# =============================================================================
+# Overall readiness: cluster ready + all enabled stacks ready
+# =============================================================================
+{{- $overallReady := $obs.cluster.ready }}
+{{- if and $overallReady $cfg.base.enabled }}
+  {{- $overallReady = $obs.stacks.base.ready }}
+{{- end }}
+{{- if and $overallReady $cfg.secret.enabled }}
+  {{- $overallReady = $obs.stacks.secret.ready }}
+{{- end }}
+{{- if and $overallReady $cfg.dns.enabled }}
+  {{- $overallReady = $obs.stacks.dns.ready }}
+{{- end }}
+{{- if and $overallReady $cfg.gitops.enabled }}
+  {{- $overallReady = $obs.stacks.gitops.ready }}
+{{- end }}
+{{- if and $overallReady $cfg.crossplane.enabled }}
+  {{- $overallReady = $obs.stacks.crossplane.ready }}
+{{- end }}
+{{- if and $overallReady $cfg.istio.enabled }}
+  {{- $overallReady = $obs.stacks.istio.ready }}
+{{- end }}
+{{- if and $overallReady $cfg.knative.enabled }}
+  {{- $overallReady = $obs.stacks.knative.ready }}
+{{- end }}
+{{- if and $overallReady $cfg.psql.enabled }}
+  {{- $overallReady = $obs.stacks.psql.ready }}
+{{- end }}
+{{- if and $overallReady $cfg.observe.enabled }}
+  {{- $overallReady = $obs.stacks.observe.ready }}
+{{- end }}
+
+# =============================================================================
+# Build stacks status (only for enabled stacks)
+# =============================================================================
+{{- $stacksStatus := dict }}
+{{- range $stackName := list "base" "secret" "dns" "gitops" "crossplane" "istio" "knative" "psql" "observe" }}
+  {{- $stackCfg := get $cfg $stackName }}
+  {{- if $stackCfg.enabled }}
+    {{- $stackObs := get $obs.stacks $stackName }}
+    {{- $stacksStatus = set $stacksStatus $stackName (dict "ready" $stackObs.ready) }}
+  {{- end }}
+{{- end }}
+
+# =============================================================================
+# Set $state.status
+# =============================================================================
+{{- $state = set $state "status" (dict
+  "ready" $overallReady
+  "cluster" (dict
+    "ready" $obs.cluster.ready
+    "endpoint" $obs.cluster.endpoint
+    "oidc" $obs.cluster.oidc
+  )
+  "stacks" $stacksStatus
+  "spec" (dict
+    "raw" $state.spec.raw
+    "effective" $state.spec.effective
+  )
+) }}

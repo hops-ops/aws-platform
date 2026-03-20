@@ -1,0 +1,39 @@
+# code: language=yaml
+# yaml-language-server: $schema=../../.up/json/models/index.schema.json
+#
+# PSQLStack
+# ==========
+# StackGres operator and Atlas Operator for PostgreSQL.
+# Rendered when enabled and cluster is ready.
+
+{{- if $state.platform.render.psql }}
+{{- $p := $state.platform }}
+{{- $cfg := $state.spec.effective.config.psql }}
+{{- $pt := $cfg.passthrough }}
+---
+apiVersion: hops.ops.com.ai/v1alpha1
+kind: PSQLStack
+metadata:
+  name: {{ $p.name }}-psql
+  annotations:
+    {{ setResourceNameAnnotation "psql" }}
+  labels: {{ $p.labels | toJson }}
+spec:
+  managementPolicies: {{ toJson $p.managementPolicies }}
+  clusterName: {{ $p.clusterName }}
+  labels: {{ $p.labels | toJson }}
+  helmProviderConfigRef:
+    name: {{ $p.helmProviderConfig.name }}
+    kind: {{ $p.helmProviderConfig.kind }}
+  {{- if $pt.namespace }}
+  namespace: {{ $pt.namespace }}
+  {{- end }}
+  {{- if $pt.stackgresOperator }}
+  stackgresOperator:
+    {{- toYaml $pt.stackgresOperator | nindent 4 }}
+  {{- end }}
+  {{- if $pt.atlasOperator }}
+  atlasOperator:
+    {{- toYaml $pt.atlasOperator | nindent 4 }}
+  {{- end }}
+{{- end }}

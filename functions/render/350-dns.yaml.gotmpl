@@ -1,0 +1,57 @@
+# code: language=yaml
+# yaml-language-server: $schema=../../.up/json/models/index.schema.json
+#
+# DNSStack
+# =========
+# ExternalDNS, CertManager, and ClusterIssuer.
+# Rendered when enabled and cluster is ready.
+
+{{- if $state.platform.render.dns }}
+{{- $p := $state.platform }}
+{{- $cfg := $state.spec.effective.config.dns }}
+{{- $pt := $cfg.passthrough }}
+---
+apiVersion: aws.hops.ops.com.ai/v1alpha1
+kind: DNSStack
+metadata:
+  name: {{ $p.name }}-dns
+  annotations:
+    {{ setResourceNameAnnotation "dns" }}
+  labels: {{ $p.labels | toJson }}
+spec:
+  managementPolicies: {{ toJson $p.managementPolicies }}
+  clusterName: {{ $p.clusterName }}
+  labels: {{ $p.labels | toJson }}
+  helmProviderConfigRef:
+    name: {{ $p.helmProviderConfig.name }}
+    kind: {{ $p.helmProviderConfig.kind }}
+  awsProviderConfigRef:
+    name: {{ $p.providerConfig.name }}
+    kind: {{ $p.providerConfig.kind }}
+  kubernetesProviderConfigRef:
+    name: {{ $p.kubernetesProviderConfig.name }}
+    kind: {{ $p.kubernetesProviderConfig.kind }}
+  aws:
+    region: {{ $p.region }}
+    {{- if $state.spec.effective.permissionsBoundary }}
+    permissionsBoundaryArn: {{ $state.spec.effective.permissionsBoundary | quote }}
+    {{- end }}
+    tags:
+      {{- toYaml $p.tags | nindent 6 }}
+  {{- if $pt.domains }}
+  domains:
+    {{- toYaml $pt.domains | nindent 4 }}
+  {{- end }}
+  {{- if $pt.externalDNS }}
+  externalDNS:
+    {{- toYaml $pt.externalDNS | nindent 4 }}
+  {{- end }}
+  {{- if $pt.certManager }}
+  certManager:
+    {{- toYaml $pt.certManager | nindent 4 }}
+  {{- end }}
+  {{- if $pt.clusterIssuer }}
+  clusterIssuer:
+    {{- toYaml $pt.clusterIssuer | nindent 4 }}
+  {{- end }}
+{{- end }}

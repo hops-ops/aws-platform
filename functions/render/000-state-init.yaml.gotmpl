@@ -1,0 +1,150 @@
+# code: language=yaml
+# yaml-language-server: $schema=../../.up/json/models/index.schema.json
+#
+# State Initialization
+# ====================
+# Initialize $state with spec.raw (user input) and spec.effective (with defaults).
+#
+# $state structure:
+#   spec.raw       - exactly what user provided
+#   spec.effective - with defaults applied (templates use this)
+#   observed       - from $.observed.resources (populated by 001-002 files)
+#   platform       - computed state for this XRD (populated by 010 file)
+
+{{- $xr := getCompositeResource . }}
+{{- $metadata := $xr.metadata }}
+{{- $spec := $xr.spec }}
+{{- $name := $metadata.name }}
+
+# =============================================================================
+# Extract top-level fields with defaults
+# =============================================================================
+
+{{- $clusterName := $spec.clusterName }}
+{{- $region := $spec.region }}
+{{- $accountId := $spec.accountId }}
+{{- $permissionsBoundary := $spec.permissionsBoundary | default "" }}
+
+# Provider config ref (AWS on management cluster)
+{{- $providerConfigRef := $spec.providerConfigRef | default dict }}
+
+# Default labels/tags
+{{- $defaults := dict
+  "hops.ops.com.ai/managed" "true"
+  (printf "hops.ops.com.ai/%s" (lower $xr.kind)) $name
+}}
+{{- $labels := merge (dict) $defaults ($spec.labels | default dict) }}
+{{- $tags := merge (dict) $defaults ($spec.tags | default dict) }}
+
+# Cluster config
+{{- $cluster := $spec.cluster | default dict }}
+
+# Config (stacks)
+{{- $config := $spec.config | default dict }}
+
+# Per-stack config with enabled defaults
+{{- $base := $config.base | default dict }}
+{{- $secret := $config.secret | default dict }}
+{{- $dns := $config.dns | default dict }}
+{{- $gitops := $config.gitops | default dict }}
+{{- $crossplane := $config.crossplane | default dict }}
+{{- $istio := $config.istio | default dict }}
+{{- $knative := $config.knative | default dict }}
+{{- $psql := $config.psql | default dict }}
+{{- $observe := $config.observe | default dict }}
+
+# =============================================================================
+# Build common refs (derived from cluster name)
+# =============================================================================
+
+{{- $helmProviderConfigRef := dict
+  "name" $clusterName
+  "kind" "ProviderConfig"
+}}
+{{- $kubernetesProviderConfigRef := dict
+  "name" $clusterName
+  "kind" "ProviderConfig"
+}}
+{{- $awsProviderConfigRef := dict
+  "name" ($providerConfigRef.name | default "default")
+  "kind" ($providerConfigRef.kind | default "ProviderConfig")
+}}
+
+# Common AWS config passed to AWS stacks
+{{- $aws := dict
+  "region" $region
+  "permissionsBoundaryArn" $permissionsBoundary
+  "tags" $tags
+}}
+
+# =============================================================================
+# Initialize $state
+# =============================================================================
+
+{{- $state := dict
+  "spec" (dict
+    "raw" $spec
+    "effective" (dict
+      "name" $name
+      "clusterName" $clusterName
+      "region" $region
+      "accountId" $accountId
+      "permissionsBoundary" $permissionsBoundary
+      "managementPolicies" ($spec.managementPolicies | default (list "*"))
+
+      "providerConfigRef" $awsProviderConfigRef
+      "helmProviderConfigRef" $helmProviderConfigRef
+      "kubernetesProviderConfigRef" $kubernetesProviderConfigRef
+
+      "labels" $labels
+      "tags" $tags
+      "aws" $aws
+
+      "cluster" (dict
+        "version" ($cluster.version | default "1.31")
+        "passthrough" $cluster
+      )
+
+      "config" (dict
+        "base" (dict
+          "enabled" ($base.enabled | default true)
+          "passthrough" $base
+        )
+        "secret" (dict
+          "enabled" ($secret.enabled | default false)
+          "passthrough" $secret
+        )
+        "dns" (dict
+          "enabled" ($dns.enabled | default false)
+          "passthrough" $dns
+        )
+        "gitops" (dict
+          "enabled" ($gitops.enabled | default false)
+          "passthrough" $gitops
+        )
+        "crossplane" (dict
+          "enabled" ($crossplane.enabled | default false)
+          "passthrough" $crossplane
+        )
+        "istio" (dict
+          "enabled" ($istio.enabled | default false)
+          "passthrough" $istio
+        )
+        "knative" (dict
+          "enabled" ($knative.enabled | default false)
+          "passthrough" $knative
+        )
+        "psql" (dict
+          "enabled" ($psql.enabled | default false)
+          "passthrough" $psql
+        )
+        "observe" (dict
+          "enabled" ($observe.enabled | default false)
+          "passthrough" $observe
+        )
+      )
+    )
+  )
+  "observed" (dict)
+  "platform" (dict)
+}}

@@ -1,0 +1,30 @@
+# code: language=yaml
+# yaml-language-server: $schema=../../.up/json/models/index.schema.json
+#
+# Observed State: AutoEKSCluster
+# ===============================
+# Extracts status from the composed AutoEKSCluster XRD.
+
+{{- $raw := $.observed.resources | default dict }}
+{{- $entry := get $raw "cluster" | default dict }}
+{{- $resource := $entry.resource | default dict }}
+{{- $status := $resource.status | default dict }}
+
+# Check readiness from conditions
+{{- $ready := false }}
+{{- range ($status.conditions | default list) }}
+  {{- if and (eq .type "Ready") (eq .status "True") }}
+    {{- $ready = true }}
+  {{- end }}
+{{- end }}
+
+# Set observed.cluster
+{{- $state = set $state "observed" (merge $state.observed (dict "cluster" (dict
+  "ready" $ready
+  "endpoint" ($status.clusterEndpoint | default "")
+  "securityGroupId" ($status.clusterSecurityGroupId | default "")
+  "oidc" ($status.oidc | default "")
+  "controlPlaneStatus" ($status.controlPlaneStatus | default "")
+  "nodeRoleArn" ($status.nodeRoleArn | default "")
+  "controlPlaneRoleArn" ($status.controlPlaneRoleArn | default "")
+))) }}
