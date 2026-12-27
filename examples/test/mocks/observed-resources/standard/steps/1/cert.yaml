@@ -1,0 +1,14 @@
+apiVersion: hops.ops.com.ai/v1alpha1
+kind: CertStack
+metadata:
+  name: prod-cert
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: cert
+status:
+  conditions:
+    - type: Ready
+      status: "True"
+    - type: Synced
+      status: "True"
+  ready: true

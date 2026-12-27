@@ -1,0 +1,13 @@
+apiVersion: hops.ops.com.ai/v1alpha1
+kind: IstioStack
+metadata:
+  name: prod-istio
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: istio
+status:
+  conditions:
+    - type: Ready
+      status: "True"
+    - type: Synced
+      status: "True"

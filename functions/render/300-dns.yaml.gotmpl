@@ -1,15 +1,14 @@
 # code: language=yaml
-# yaml-language-server: $schema=../../.up/json/models/index.schema.json
 #
 # DNSStack
-# =========
-# ExternalDNS, CertManager, and ClusterIssuer.
-# Rendered when enabled and cluster is ready.
+#
 
 {{- if $state.platform.render.dns }}
 {{- $p := $state.platform }}
-{{- $cfg := $state.spec.effective.config.dns }}
-{{- $pt := $cfg.passthrough }}
+{{- $eff := $state.spec.effective }}
+{{- $pt := $eff.config.dns.passthrough }}
+{{- $skip := list "enabled" "aws" }}
+{{- $aws := $pt.aws | default dict }}
 ---
 apiVersion: aws.hops.ops.com.ai/v1alpha1
 kind: DNSStack
@@ -32,26 +31,22 @@ spec:
     name: {{ $p.kubernetesProviderConfig.name }}
     kind: {{ $p.kubernetesProviderConfig.kind }}
   aws:
-    region: {{ $p.region }}
-    {{- if $state.spec.effective.permissionsBoundary }}
-    permissionsBoundaryArn: {{ $state.spec.effective.permissionsBoundary | quote }}
+    region: {{ $aws.region | default $p.region }}
+    {{- if $eff.permissionsBoundary }}
+    permissionsBoundaryArn: {{ $eff.permissionsBoundary | quote }}
     {{- end }}
     tags:
       {{- toYaml $p.tags | nindent 6 }}
-  {{- if $pt.domains }}
-  domains:
-    {{- toYaml $pt.domains | nindent 4 }}
+    {{- range $k, $v := $aws }}
+    {{- if and (ne $k "region") (ne $k "tags") (ne $k "permissionsBoundaryArn") (ne $v nil) }}
+    {{ $k }}:
+      {{- toYaml $v | nindent 6 }}
+    {{- end }}
+    {{- end }}
+  {{- range $k, $v := $pt }}
+  {{- if and (not (has $k $skip)) (ne $v nil) }}
+  {{ $k }}:
+    {{- toYaml $v | nindent 4 }}
   {{- end }}
-  {{- if $pt.externalDNS }}
-  externalDNS:
-    {{- toYaml $pt.externalDNS | nindent 4 }}
-  {{- end }}
-  {{- if $pt.certManager }}
-  certManager:
-    {{- toYaml $pt.certManager | nindent 4 }}
-  {{- end }}
-  {{- if $pt.clusterIssuer }}
-  clusterIssuer:
-    {{- toYaml $pt.clusterIssuer | nindent 4 }}
   {{- end }}
 {{- end }}

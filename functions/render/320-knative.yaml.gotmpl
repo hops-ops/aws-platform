@@ -1,0 +1,34 @@
+# code: language=yaml
+#
+# KnativeStack
+#
+
+{{- if $state.platform.render.knative }}
+{{- $p := $state.platform }}
+{{- $pt := $state.spec.effective.config.knative.passthrough }}
+{{- $skip := list "enabled" }}
+---
+apiVersion: hops.ops.com.ai/v1alpha1
+kind: KnativeStack
+metadata:
+  name: {{ $p.name }}-knative
+  annotations:
+    {{ setResourceNameAnnotation "knative" }}
+  labels: {{ $p.labels | toJson }}
+spec:
+  managementPolicies: {{ toJson $p.managementPolicies }}
+  clusterName: {{ $p.clusterName }}
+  labels: {{ $p.labels | toJson }}
+  helmProviderConfigRef:
+    name: {{ $p.helmProviderConfig.name }}
+    kind: {{ $p.helmProviderConfig.kind }}
+  kubernetesProviderConfigRef:
+    name: {{ $p.kubernetesProviderConfig.name }}
+    kind: {{ $p.kubernetesProviderConfig.kind }}
+  {{- range $k, $v := $pt }}
+  {{- if and (not (has $k $skip)) (ne $v nil) }}
+  {{ $k }}:
+    {{- toYaml $v | nindent 4 }}
+  {{- end }}
+  {{- end }}
+{{- end }}

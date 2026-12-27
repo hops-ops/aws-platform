@@ -1,0 +1,30 @@
+apiVersion: aws.hops.ops.com.ai/v1alpha1
+kind: Platform
+metadata:
+  name: apps
+  namespace: default
+spec:
+  clusterName: apps
+  region: us-east-2
+  accountId: "123456789012"
+  cluster:
+    type: karpenter
+    version: "1.35"
+    subnetIds:
+      - subnet-0000000000000000a
+      - subnet-0000000000000000b
+    karpenter:
+      nodePools:
+        default:
+          name: hops-apps
+          limits:
+            cpu: "8"
+  config:
+    gitops:
+      repository:
+        org: hops-ops
+    dns:
+      clusterIssuer:
+        email: admin@example.com
+    lbc:
+      enabled: true

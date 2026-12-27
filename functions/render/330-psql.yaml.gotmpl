@@ -1,15 +1,12 @@
 # code: language=yaml
-# yaml-language-server: $schema=../../.up/json/models/index.schema.json
 #
 # PSQLStack
-# ==========
-# StackGres operator and Atlas Operator for PostgreSQL.
-# Rendered when enabled and cluster is ready.
+#
 
 {{- if $state.platform.render.psql }}
 {{- $p := $state.platform }}
-{{- $cfg := $state.spec.effective.config.psql }}
-{{- $pt := $cfg.passthrough }}
+{{- $pt := $state.spec.effective.config.psql.passthrough }}
+{{- $skip := list "enabled" }}
 ---
 apiVersion: hops.ops.com.ai/v1alpha1
 kind: PSQLStack
@@ -25,15 +22,19 @@ spec:
   helmProviderConfigRef:
     name: {{ $p.helmProviderConfig.name }}
     kind: {{ $p.helmProviderConfig.kind }}
-  {{- if $pt.namespace }}
-  namespace: {{ $pt.namespace }}
+  kubernetesProviderConfigRef:
+    name: {{ $p.kubernetesProviderConfig.name }}
+    kind: {{ $p.kubernetesProviderConfig.kind }}
+  {{- if and (eq $p.clusterType "karpenter") (not (hasKey $pt "storageClass")) }}
+  storageClass:
+    provisioner: ebs.csi.aws.com
+  snapshotClass:
+    driver: ebs.csi.aws.com
   {{- end }}
-  {{- if $pt.stackgresOperator }}
-  stackgresOperator:
-    {{- toYaml $pt.stackgresOperator | nindent 4 }}
+  {{- range $k, $v := $pt }}
+  {{- if and (not (has $k $skip)) (ne $v nil) }}
+  {{ $k }}:
+    {{- toYaml $v | nindent 4 }}
   {{- end }}
-  {{- if $pt.atlasOperator }}
-  atlasOperator:
-    {{- toYaml $pt.atlasOperator | nindent 4 }}
   {{- end }}
 {{- end }}

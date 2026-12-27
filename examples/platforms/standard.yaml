@@ -1,103 +1,56 @@
 apiVersion: aws.hops.ops.com.ai/v1alpha1
 kind: Platform
 metadata:
-  name: prod-platform
+  name: prod
   namespace: default
 spec:
-  clusterName: prod-platform
+  clusterName: prod
   region: us-east-1
   accountId: "123456789012"
   permissionsBoundary: arn:aws:iam::123456789012:policy/boundary
-
   labels:
     team: platform
     environment: production
-
   tags:
     owner: platform-team
-    service: prod-platform
-    repo: github.com/hops-ops/prod-platform
-
   providerConfigRef:
-    name: prod-account
-
-  # Cluster configuration
+    name: default
+    kind: ProviderConfig
   cluster:
-    version: "1.31"
+    type: auto
+    version: "1.35"
     subnetIds:
-      - subnet-abc123
-      - subnet-def456
-      - subnet-ghi789
+      - subnet-aaaaaaaa
+      - subnet-bbbbbbbb
+      - subnet-cccccccc
     privateAccess: true
     publicAccess: false
-    accessEntries:
-      - principalArn: arn:aws:iam::123456789012:role/AdminRole
-        accessPolicies:
-          - policyArn: arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy
-            accessScope:
-              type: cluster
-    nodeConfig:
-      nodePool:
-        requirements:
-          - key: karpenter.sh/capacity-type
-            operator: In
-            values: [spot, on-demand]
-          - key: kubernetes.io/arch
-            operator: In
-            values: [amd64]
-
-  # Stack configurations
+    adminRoleArn: arn:aws:iam::123456789012:role/PlatformAdmin
   config:
-    # Base: AWS Load Balancer Controller (enabled by default)
-    base:
+    crossplane:
       enabled: true
-
-    # Secrets: external-secrets with AWS Pod Identity
+    cert:
+      enabled: true
     secret:
       enabled: true
-
-    # DNS: ExternalDNS + CertManager
     dns:
       enabled: true
       domains:
         - name: prod.example.com
       clusterIssuer:
         email: certs@example.com
-
-    # GitOps: ArgoCD + GitHub repo
     gitops:
       enabled: true
       repository:
         org: hops-ops
-        name: prod-platform-gitops
+        name: prod-gitops
         visibility: private
-
-    # Crossplane: core + providers
-    crossplane:
-      enabled: true
-      providers:
-        aws:
-          enabled: true
-        kubernetes:
-          enabled: true
-        helm:
-          enabled: true
-
-    # Istio: service mesh (must be before knative)
     istio:
       enabled: true
-
-    # Knative: serverless (requires istio)
     knative:
       enabled: true
       hostedZone: prod.example.com
-      certManager:
-        enabled: true
-
-    # PostgreSQL: StackGres + Atlas
     psql:
       enabled: true
-
-    # Observability: full stack with AWS Pod Identity
     observe:
       enabled: true

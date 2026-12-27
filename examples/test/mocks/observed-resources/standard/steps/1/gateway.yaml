@@ -1,0 +1,14 @@
+apiVersion: hops.ops.com.ai/v1alpha1
+kind: GatewayAPIStack
+metadata:
+  name: prod-gateway
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: gateway
+status:
+  conditions:
+    - type: Ready
+      status: "True"
+    - type: Synced
+      status: "True"
+  ready: true

@@ -1,0 +1,38 @@
+apiVersion: meta.pkg.crossplane.io/v1alpha1
+kind: Configuration
+metadata:
+  name: aws-platform
+  annotations:
+    meta.crossplane.io/maintainer: Patrick Lee Scott
+    meta.crossplane.io/source: github.com/hops-ops/aws-platform
+    meta.crossplane.io/description: Creates an AWS EKS development platform from current hops-ops cluster and stack APIs.
+spec:
+  dependsOn:
+  - function: xpkg.crossplane.io/crossplane-contrib/function-auto-ready
+    version: ">=v0.6.0"
+  - configuration: ghcr.io/hops-ops/aws-auto-eks-cluster
+    version: ">=v2.2.2"
+  - configuration: ghcr.io/hops-ops/aws-eks-cluster
+    version: ">=v0.10.1"
+  - configuration: ghcr.io/hops-ops/aws-crossplane-stack
+    version: ">=v1.39.0"
+  - configuration: ghcr.io/hops-ops/aws-dns-stack
+    version: ">=v1.6.0"
+  - configuration: ghcr.io/hops-ops/cert-stack
+    version: ">=v0.5.1"
+  - configuration: ghcr.io/hops-ops/secret-stack
+    version: ">=v1.2.0"
+  - configuration: ghcr.io/hops-ops/gitops-stack
+    version: ">=v0.18.3"
+  - configuration: ghcr.io/hops-ops/aws-lbc-stack
+    version: ">=v1.8.0"
+  - configuration: ghcr.io/hops-ops/aws-observe-stack
+    version: ">=v2.26.0"
+  - configuration: ghcr.io/hops-ops/istio-stack
+    version: ">=v1.4.3"
+  - configuration: ghcr.io/hops-ops/knative-stack
+    version: ">=v1.8.0"
+  - configuration: ghcr.io/hops-ops/psql-stack
+    version: ">=v0.30.0"
+  - configuration: ghcr.io/hops-ops/gateway-api-stack
+    version: ">=v0.4.1"

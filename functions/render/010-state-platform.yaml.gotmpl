@@ -1,31 +1,34 @@
 # code: language=yaml
-# yaml-language-server: $schema=../../.up/json/models/index.schema.json
 #
-# Computed State: Platform
-# =========================
-# Computes render flags for each resource based on enabled state and
-# dependency readiness.
+# Computed State: Platform render flags
 #
 # Ordering:
-#   1. cluster       - always
-#   2. base          - after cluster ready
-#   3. secret        - after cluster ready
-#   4. dns           - after cluster ready
-#   5. gitops        - after cluster ready
-#   6. crossplane    - after cluster ready
-#   7. istio         - after cluster ready
-#   8. knative       - after cluster ready AND istio ready
-#   9. psql          - after cluster ready
-#  10. observe       - after cluster ready
+#   1. cluster
+#   2. after cluster ready: crossplane, cert, secret, gitops, lbc, gateway, psql, observe, auth
+#   3. after cert ready: dns
+#   4. after gateway ready: istio
+#   5. after istio ready: knative
+#
 
 {{- $eff := $state.spec.effective }}
 {{- $obs := $state.observed }}
 {{- $cfg := $eff.config }}
 
 {{- $clusterReady := $obs.cluster.ready }}
+{{- $certReady := $obs.stacks.cert.ready }}
+{{- $gatewayReady := $obs.stacks.gateway.ready }}
 {{- $istioReady := $obs.stacks.istio.ready }}
 
-# Render flags: enabled AND dependencies met
+{{- $dnsReadyGate := $clusterReady }}
+{{- if and $cfg.cert.enabled $cfg.dns.certManagerEnabled }}
+  {{- $dnsReadyGate = and $clusterReady $certReady }}
+{{- end }}
+
+{{- $istioReadyGate := $clusterReady }}
+{{- if $cfg.gateway.enabled }}
+  {{- $istioReadyGate = and $clusterReady $gatewayReady }}
+{{- end }}
+
 {{- $platform := dict
   "name" $eff.name
   "clusterName" $eff.clusterName
@@ -37,18 +40,21 @@
   "kubernetesProviderConfig" $eff.kubernetesProviderConfigRef
   "labels" $eff.labels
   "tags" $eff.tags
-  "aws" $eff.aws
+  "clusterType" $eff.cluster.type
   "render" (dict
     "cluster" true
-    "base"       (and $cfg.base.enabled $clusterReady)
-    "secret"     (and $cfg.secret.enabled $clusterReady)
-    "dns"        (and $cfg.dns.enabled $clusterReady)
-    "gitops"     (and $cfg.gitops.enabled $clusterReady)
     "crossplane" (and $cfg.crossplane.enabled $clusterReady)
-    "istio"      (and $cfg.istio.enabled $clusterReady)
-    "knative"    (and $cfg.knative.enabled $clusterReady $istioReady)
+    "cert"       (and $cfg.cert.enabled $clusterReady)
+    "secret"     (and $cfg.secret.enabled $clusterReady)
+    "gitops"     (and $cfg.gitops.enabled $clusterReady)
+    "lbc"        (and $cfg.lbc.enabled $clusterReady)
+    "gateway"    (and $cfg.gateway.enabled $clusterReady)
     "psql"       (and $cfg.psql.enabled $clusterReady)
     "observe"    (and $cfg.observe.enabled $clusterReady)
+    "auth"       (and $cfg.auth.enabled $clusterReady)
+    "dns"        (and $cfg.dns.enabled $dnsReadyGate)
+    "istio"      (and $cfg.istio.enabled $istioReadyGate)
+    "knative"    (and $cfg.knative.enabled $clusterReady $istioReady)
   )
 }}
 

@@ -1,17 +1,23 @@
 # code: language=yaml
-# yaml-language-server: $schema=../../.up/json/models/index.schema.json
 #
-# AutoEKSCluster
-# ===============
-# Creates the EKS cluster. Always rendered.
+# Cluster XR
+# type=auto      -> AutoEKSCluster
+# type=karpenter -> EKSCluster
+#
 
 {{- $p := $state.platform }}
 {{- $eff := $state.spec.effective }}
 {{- $cluster := $eff.cluster }}
 {{- $pt := $cluster.passthrough }}
+{{- $skip := list "type" "version" }}
 ---
+{{- if eq $cluster.type "karpenter" }}
+apiVersion: aws.hops.ops.com.ai/v1alpha1
+kind: EKSCluster
+{{- else }}
 apiVersion: aws.hops.ops.com.ai/v1alpha1
 kind: AutoEKSCluster
+{{- end }}
 metadata:
   name: {{ $p.name }}
   annotations:
@@ -21,7 +27,7 @@ spec:
   managementPolicies: {{ toJson $p.managementPolicies }}
   clusterName: {{ $p.clusterName }}
   region: {{ $p.region }}
-  accountId: {{ $p.accountId }}
+  accountId: {{ $p.accountId | quote }}
   version: {{ $cluster.version | quote }}
   providerConfigRef:
     name: {{ $p.providerConfig.name }}
@@ -32,50 +38,9 @@ spec:
   {{- if $eff.permissionsBoundary }}
   permissionsBoundary: {{ $eff.permissionsBoundary | quote }}
   {{- end }}
-  {{- /* Pass through cluster-specific fields */}}
-  {{- if $pt.subnetIds }}
-  subnetIds: {{ toJson $pt.subnetIds }}
+  {{- range $k, $v := $pt }}
+  {{- if and (not (has $k $skip)) (ne $v nil) }}
+  {{ $k }}:
+    {{- toYaml $v | nindent 4 }}
   {{- end }}
-  {{- if $pt.subnetSelector }}
-  subnetSelector:
-    {{- toYaml $pt.subnetSelector | nindent 4 }}
-  {{- end }}
-  {{- if hasKey $pt "privateAccess" }}
-  privateAccess: {{ $pt.privateAccess }}
-  {{- end }}
-  {{- if hasKey $pt "publicAccess" }}
-  publicAccess: {{ $pt.publicAccess }}
-  {{- end }}
-  {{- if hasKey $pt "encryptionEnabled" }}
-  encryptionEnabled: {{ $pt.encryptionEnabled }}
-  {{- end }}
-  {{- if $pt.adminRoleArn }}
-  adminRoleArn: {{ $pt.adminRoleArn | quote }}
-  {{- end }}
-  {{- if $pt.accessEntries }}
-  accessEntries:
-    {{- toYaml $pt.accessEntries | nindent 4 }}
-  {{- end }}
-  {{- if $pt.securityGroupRules }}
-  securityGroupRules:
-    {{- toYaml $pt.securityGroupRules | nindent 4 }}
-  {{- end }}
-  {{- if $pt.oidc }}
-  oidc:
-    {{- toYaml $pt.oidc | nindent 4 }}
-  {{- end }}
-  {{- if $pt.nodeConfig }}
-  nodeConfig:
-    {{- toYaml $pt.nodeConfig | nindent 4 }}
-  {{- end }}
-  {{- if $pt.kms }}
-  kms:
-    {{- toYaml $pt.kms | nindent 4 }}
-  {{- end }}
-  {{- if $pt.iam }}
-  iam:
-    {{- toYaml $pt.iam | nindent 4 }}
-  {{- end }}
-  {{- if $pt.externalName }}
-  externalName: {{ $pt.externalName | quote }}
   {{- end }}
