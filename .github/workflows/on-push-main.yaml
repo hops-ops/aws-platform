@@ -37,9 +37,10 @@ jobs:
           skip-login: true
       - name: Install Crossplane CLI
         run: |
-          curl -sL https://raw.githubusercontent.com/crossplane/crossplane/master/install.sh \
-            | XP_VERSION=v2.0.2 sh
+          curl -fsSL https://raw.githubusercontent.com/crossplane/crossplane/master/install.sh -o /tmp/install-crossplane.sh
+          XP_VERSION=v2.0.2 sh /tmp/install-crossplane.sh
           sudo mv crossplane /usr/local/bin/crossplane
+          crossplane --help >/dev/null
       - name: Docker login to GHCR
         uses: docker/login-action@v4.8.0
         with:
