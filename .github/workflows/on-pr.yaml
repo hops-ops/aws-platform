@@ -64,7 +64,7 @@ jobs:
 
   e2e-auto:
     needs: setup
-    uses: hops-ops/workflows-crossplane/.github/workflows/e2e.yaml@v3.2.0
+    uses: ./.github/workflows/e2e.yaml
     with:
       pattern: tests/e2etest-platform-auto
       aws: true
@@ -94,7 +94,7 @@ jobs:
 
   e2e-karpenter:
     needs: setup
-    uses: hops-ops/workflows-crossplane/.github/workflows/e2e.yaml@v3.2.0
+    uses: ./.github/workflows/e2e.yaml
     with:
       pattern: tests/e2etest-platform-karpenter
       aws: true
