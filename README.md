@@ -114,6 +114,10 @@ make e2e
 
 E2E tests use the persistent hops-test network (`PRIVATE_SUBNET_ID_A` / `PRIVATE_SUBNET_ID_B`) and require AWS plus GitHub credentials, matching the other hops-ops XR suites.
 
+CI e2e also needs these repository or organization settings on `hops-ops/aws-platform`:
+- Secret `GH_APP_KEY` for GitHub App `2650923`, the same key used by `gitops-stack`
+- Variables `ADMIN_ROLE_ARN`, `PRIVATE_SUBNET_ID_A`, and `PRIVATE_SUBNET_ID_B`
+
 ## License
 
 Apache-2.0
