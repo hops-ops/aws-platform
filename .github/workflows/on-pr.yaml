@@ -31,18 +31,31 @@ jobs:
 
   validate:
     needs: setup
-    uses: hops-ops/workflows-crossplane/.github/workflows/validate.yaml@v3.2.0
-    with:
-      examples: |
-        [
-          { "example": "examples/platforms/minimal.yaml" },
-          { "example": "examples/platforms/standard.yaml" },
-          { "example": "examples/platforms/karpenter.yaml" },
-          { "example": "examples/platforms/standard.yaml", "observed_resources": "examples/test/mocks/observed-resources/standard/steps/1/" },
-          { "example": "examples/platforms/karpenter.yaml", "observed_resources": "examples/test/mocks/observed-resources/karpenter/steps/1/" }
-        ]
-      api_path: apis/platforms
-      error_on_missing_schemas: false
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Install up
+        uses: upbound/action-up@v1.2.0
+        with:
+          skip-login: true
+      - name: Install Crossplane CLI
+        run: |
+          curl -sL https://raw.githubusercontent.com/crossplane/crossplane/master/install.sh \
+            | XP_VERSION=v2.0.2 sh
+          sudo mv crossplane /usr/local/bin/crossplane
+      - name: Docker login to GHCR
+        uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Build project
+        uses: upbound/action-up-project@v1.2.0
+        with:
+          skip-login-check: true
+      - name: Render and validate examples
+        run: make validate
 
   test:
     needs: setup
@@ -55,8 +68,8 @@ jobs:
       pattern: tests/e2etest-platform-auto
       aws: true
       aws-use-oidc: true
-      aws-account-id: "${{ vars.AWS_ACCOUNT_ID }}"
-      aws-region: "${{ vars.AWS_REGION }}"
+      aws-account-id: "034489662075"
+      aws-region: us-east-2
       aws-role-duration-seconds: 10800
       github: true
       gh-app-id: "2650923"
@@ -85,8 +98,8 @@ jobs:
       pattern: tests/e2etest-platform-karpenter
       aws: true
       aws-use-oidc: true
-      aws-account-id: "${{ vars.AWS_ACCOUNT_ID }}"
-      aws-region: "${{ vars.AWS_REGION }}"
+      aws-account-id: "034489662075"
+      aws-region: us-east-2
       aws-role-duration-seconds: 10800
       github: true
       gh-app-id: "2650923"

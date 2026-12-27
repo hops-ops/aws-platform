@@ -48,6 +48,8 @@ validate\:all:
 	for entry in $(EXAMPLES); do \
 		example=$${entry%%::*}; \
 		observed=$${entry#*::}; \
+		echo "=== Validating $$example against XRD ==="; \
+		crossplane beta validate $$example $(XRD_DIR) || failed=1; \
 		if [ -n "$$observed" ]; then \
 			echo "=== Validating $$example with observed-resources $$observed ==="; \
 			up composition render --timeout=5m --xrd=$(DEFINITION) $(COMPOSITION) $$example \
