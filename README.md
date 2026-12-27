@@ -114,6 +114,8 @@ make e2e
 
 E2E tests use the persistent hops-test network (`PRIVATE_SUBNET_ID_A` / `PRIVATE_SUBNET_ID_B`) and require AWS plus GitHub credentials, matching the other hops-ops XR suites.
 
+CI runs only the Karpenter e2e suite (`tests/e2etest-platform-karpenter`). The Auto Mode suite remains in `tests/e2etest-platform-auto` and can be started with the `e2e-auto-manual` workflow. Auto Mode is still covered by examples and render/unit tests.
+
 CI e2e also needs these repository or organization settings on `hops-ops/aws-platform`:
 - Secret `GH_APP_KEY` for GitHub App `2650923`, the same key used by `gitops-stack`
 - Variables `ADMIN_ROLE_ARN`, `PRIVATE_SUBNET_ID_A`, and `PRIVATE_SUBNET_ID_B`

@@ -62,36 +62,6 @@ jobs:
     needs: setup
     uses: hops-ops/workflows-crossplane/.github/workflows/test.yaml@v3.2.0
 
-  e2e-auto:
-    needs: setup
-    uses: ./.github/workflows/e2e.yaml
-    with:
-      pattern: tests/e2etest-platform-auto
-      aws: true
-      aws-use-oidc: true
-      aws-account-id: "034489662075"
-      aws-region: us-east-2
-      aws-role-duration-seconds: 7200
-      github: true
-      gh-app-id: "2650923"
-      gh-owner: ${{ github.repository_owner }}
-      write-env-files: true
-      env-vars: |
-        {
-          "ADMIN_ROLE_ARN": "${{ vars.ADMIN_ROLE_ARN }}",
-          "PRIVATE_SUBNET_ID_A": "${{ vars.PRIVATE_SUBNET_ID_A }}",
-          "PRIVATE_SUBNET_ID_B": "${{ vars.PRIVATE_SUBNET_ID_B }}"
-        }
-      debug-resource-types: |
-        [
-          "platforms.aws.hops.ops.com.ai",
-          "autoeksclusters.aws.hops.ops.com.ai"
-        ]
-      timeout-minutes: 90
-      cleanup-timeout-minutes: 90
-    secrets:
-      GH_APP_KEY: ${{ secrets.GH_APP_KEY }}
-
   e2e-karpenter:
     needs: setup
     uses: ./.github/workflows/e2e.yaml
