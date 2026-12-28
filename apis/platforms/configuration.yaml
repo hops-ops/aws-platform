@@ -9,7 +9,7 @@ metadata:
 spec:
   dependsOn:
   - function: xpkg.crossplane.io/crossplane-contrib/function-auto-ready
-    version: ">=v0.6.0"
+    version: ">=v0.7.6"
   - configuration: ghcr.io/hops-ops/aws-auto-eks-cluster
     version: ">=v2.2.2"
   - configuration: ghcr.io/hops-ops/aws-eks-cluster
