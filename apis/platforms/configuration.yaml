@@ -31,7 +31,7 @@ spec:
   - configuration: ghcr.io/hops-ops/istio-stack
     version: ">=v1.4.3"
   - configuration: ghcr.io/hops-ops/knative-stack
-    version: ">=v1.8.0"
+    version: ">=v1.9.0"
   - configuration: ghcr.io/hops-ops/psql-stack
     version: ">=v0.30.0"
   - configuration: ghcr.io/hops-ops/gateway-api-stack
