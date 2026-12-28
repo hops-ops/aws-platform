@@ -27,7 +27,7 @@ spec:
   - configuration: ghcr.io/hops-ops/aws-lbc-stack
     version: ">=v1.8.0"
   - configuration: ghcr.io/hops-ops/aws-observe-stack
-    version: ">=v2.26.0"
+    version: ">=v2.27.0"
   - configuration: ghcr.io/hops-ops/istio-stack
     version: ">=v1.4.3"
   - configuration: ghcr.io/hops-ops/knative-stack
