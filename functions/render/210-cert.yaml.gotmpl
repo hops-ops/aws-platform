@@ -1,0 +1,31 @@
+# code: language=yaml
+#
+# CertStack
+#
+
+{{- if $state.platform.render.cert }}
+{{- $p := $state.platform }}
+{{- $pt := $state.spec.effective.config.cert.passthrough }}
+{{- $skip := list "enabled" }}
+---
+apiVersion: hops.ops.com.ai/v1alpha1
+kind: CertStack
+metadata:
+  name: {{ $p.name }}-cert
+  annotations:
+    {{ setResourceNameAnnotation "cert" }}
+  labels: {{ $p.labels | toJson }}
+spec:
+  managementPolicies: {{ toJson $p.managementPolicies }}
+  clusterName: {{ $p.clusterName }}
+  labels: {{ $p.labels | toJson }}
+  helmProviderConfigRef:
+    name: {{ $p.helmProviderConfig.name }}
+    kind: {{ $p.helmProviderConfig.kind }}
+  {{- range $k, $v := $pt }}
+  {{- if and (not (has $k $skip)) (ne $v nil) }}
+  {{ $k }}:
+    {{- toYaml $v | nindent 4 }}
+  {{- end }}
+  {{- end }}
+{{- end }}

@@ -1,0 +1,855 @@
+name: e2e
+
+on:
+  workflow_call:
+    inputs:
+      ghcr-user:
+        description: "ghcr user"
+        required: false
+        type: string
+
+      crossplane_version:
+        description: "Crossplane CLI version to install"
+        required: false
+        type: string
+        default: "v2.0.2"
+
+      pattern:
+        description: "Test file pattern"
+        required: false
+        type: string
+        default: "tests/e2e*"
+
+      timeout-minutes:
+        description: "Timeout in minutes for the e2e test step"
+        required: false
+        type: number
+        default: 33
+
+      cleanup-timeout-minutes:
+        description: "Timeout in minutes for the cleanup step"
+        required: false
+        type: number
+        default: 33
+
+      github:
+        description: "Enable GitHub credentials setup for provider-upjet-github"
+        required: false
+        type: boolean
+        default: false
+
+      github-auth-mode:
+        description: 'GitHub auth mode for provider-upjet-github credentials: "auto", "app", or "token"'
+        required: false
+        type: string
+        default: "auto"
+
+      gh-app-id:
+        description: "GitHub App ID used when github-auth-mode is app; install it on the target owner with repository Administration: write"
+        required: false
+        type: string
+
+      gh-owner:
+        description: "GitHub owner (org or user) for provider-upjet-github credentials"
+        required: false
+        type: string
+
+      aws:
+        description: "Enable AWS credentials setup"
+        required: false
+        type: boolean
+        default: false
+
+      aws-use-oidc:
+        description: "Use GitHub OIDC to assume an AWS role"
+        required: false
+        type: boolean
+        default: false
+
+      aws-role-name:
+        description: "AWS IAM role name to assume via OIDC"
+        required: false
+        type: string
+        default: "hops-github-actions"
+
+      aws-role-arn:
+        description: "AWS IAM role ARN to assume via OIDC (overrides aws-role-name + aws-account-id)"
+        required: false
+        type: string
+
+      aws-account-id:
+        description: "AWS account ID used to build role ARN when aws-role-arn is not provided"
+        required: false
+        type: string
+
+      aws-region:
+        description: "AWS region for OIDC credential configuration"
+        required: false
+        type: string
+        default: "us-east-1"
+
+      aws-role-duration-seconds:
+        description: "Duration in seconds for the OIDC assumed role session (default: 3600 = 1 hour)"
+        required: false
+        type: number
+        default: 3600
+
+      debug-resource-types:
+        description: 'JSON array of resource types to debug and delete on test failure. These resources will be logged for debugging and deleted during cleanup to handle sibling resources not removed by cascade deletion (e.g., ["network.hops.ops.com.ai", "IdentityCenter.aws.platform.upbound.io"])'
+        required: false
+        type: string
+
+      debug-get-yaml:
+        description: "Show kubectl get -o yaml output for failed resources"
+        required: false
+        type: boolean
+        default: false
+
+      debug-describe:
+        description: "Show kubectl describe output for failed resources"
+        required: false
+        type: boolean
+        default: true
+
+      debug-usages:
+        description: "Show kubectl get usages output for debugging"
+        required: false
+        type: boolean
+        default: true
+
+      delete-extra-resources:
+        description: 'JSON array of resource API types to delete and wait for after cleanup (e.g., ["buckets.s3.aws.upbound.io", "roles.iam.aws.upbound.io"])'
+        required: false
+        type: string
+
+      delete-extra-resources-timeout-minutes:
+        description: "Timeout in minutes for the delete-extra-resources step"
+        required: false
+        type: number
+        default: 10
+
+      namespace:
+        description: "Kubernetes namespace for test resources"
+        required: false
+        type: string
+        default: "default"
+
+      write-env-files:
+        description: 'Write AWS_ACCOUNT_ID and AWS_REGION as files in env/ dir for KCL tests. Requires aws: true.'
+        required: false
+        type: boolean
+        default: false
+
+      env-vars:
+        description: 'JSON object of env vars to write as files in env/ dir for KCL tests (e.g., {"SUBNET_A": "subnet-xxx"}). Each key becomes a file under tests/*/env/ containing the value. Implies write-env-files.'
+        required: false
+        type: string
+
+    secrets:
+      GH_PAT:
+        description: "Token for ghcr.io package write access"
+        required: false
+
+      GH_PROVIDER_TOKEN:
+        description: "GitHub token or PAT for provider-upjet-github E2E tests; needs repo admin access on the target owner (fine-grained: Administration write, org-level resources may need admin:org)"
+        required: false
+
+      GH_APP_KEY:
+        description: "GitHub App private key for provider-upjet-github E2E tests; the app installation should have repository Administration: write on the target owner"
+        required: false
+
+      AWS_ACCESS_KEY_ID:
+        description: "AWS Access Key ID for E2E tests"
+        required: false
+
+      AWS_SECRET_ACCESS_KEY:
+        description: "AWS Secret Access Key for E2E tests"
+        required: false
+
+      AWS_SESSION_TOKEN:
+        description: "AWS Session Token for E2E tests (required for OIDC/assumed roles)"
+        required: false
+
+permissions:
+  contents: read
+  packages: read
+  id-token: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Free runner disk space
+        run: |
+          echo "Disk before cleanup:"
+          df -h
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift
+          sudo docker image prune --all --force || true
+          echo "Disk after cleanup:"
+          df -h
+
+      - name: Cache crossplane
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.crossplane/cache
+            ~/.up/cache
+            ~/.up/build-cache
+          key: ${{ runner.os }}-crossplane-${{ hashFiles('**/upbound.yaml','**/definition.yaml') }}-
+
+      - name: Install & login with up
+        uses: upbound/action-up@v1.2.0
+        with:
+          skip-login: true
+
+      - name: Install Crossplane CLI
+        run: |
+          curl -sL https://raw.githubusercontent.com/crossplane/crossplane/master/install.sh \
+            | XP_VERSION=${{ inputs.crossplane_version }} sh
+
+      - name: check for GH_PAT if ghcr-user is set
+        if: inputs.ghcr-user
+        run: |
+          if [ -z "${{ secrets.GH_PAT }}" ]; then
+            echo "GH_PAT secret must be set if ghcr-user is set"
+            exit 1
+          fi
+
+      - name: Docker login to GHCR
+        if: inputs.ghcr-user
+        uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ inputs.ghcr-user }}
+          password: ${{ secrets.GH_PAT }}
+
+      - name: Docker login to GHCR
+        uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Build with up
+        uses: upbound/action-up-project@v1.2.0
+        with:
+          skip-login-check: true
+
+      - name: Check for AWS credentials if aws is enabled
+        if: inputs.aws
+        run: |
+          if [ "${{ inputs.aws-use-oidc }}" = "true" ]; then
+            if [ -z "${{ inputs.aws-role-arn }}" ] && [ -z "${{ inputs.aws-account-id }}" ]; then
+              echo "aws-role-arn or aws-account-id must be set when aws-use-oidc is true"
+              exit 1
+            fi
+          else
+            if [ -z "${{ secrets.AWS_ACCESS_KEY_ID }}" ]; then
+              echo "AWS_ACCESS_KEY_ID secret must be set if aws is enabled"
+              exit 1
+            fi
+            if [ -z "${{ secrets.AWS_SECRET_ACCESS_KEY }}" ]; then
+              echo "AWS_SECRET_ACCESS_KEY secret must be set if aws is enabled"
+              exit 1
+            fi
+          fi
+
+      - name: Configure AWS Credentials (OIDC)
+        if: inputs.aws && inputs.aws-use-oidc
+        id: aws-oidc-creds
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ inputs.aws-role-arn || format('arn:aws:iam::{0}:role/{1}', inputs.aws-account-id, inputs.aws-role-name) }}
+          aws-region: ${{ inputs.aws-region }}
+          role-duration-seconds: ${{ inputs.aws-role-duration-seconds }}
+          output-credentials: true
+
+      - name: Create AWS Credentials
+        if: inputs.aws
+        run: |
+          mkdir -p ~/.aws
+          echo "[default]" > ~/.aws/credentials
+          if [ "${{ inputs.aws-use-oidc }}" = "true" ]; then
+            echo "aws_access_key_id = ${{ steps.aws-oidc-creds.outputs.aws-access-key-id }}" >> ~/.aws/credentials
+            echo "aws_secret_access_key = ${{ steps.aws-oidc-creds.outputs.aws-secret-access-key }}" >> ~/.aws/credentials
+            echo "aws_session_token = ${{ steps.aws-oidc-creds.outputs.aws-session-token }}" >> ~/.aws/credentials
+          else
+            echo "aws_access_key_id = ${{ secrets.AWS_ACCESS_KEY_ID }}" >> ~/.aws/credentials
+            echo "aws_secret_access_key = ${{ secrets.AWS_SECRET_ACCESS_KEY }}" >> ~/.aws/credentials
+            if [ -n "${{ secrets.AWS_SESSION_TOKEN }}" ]; then
+              echo "aws_session_token = ${{ secrets.AWS_SESSION_TOKEN }}" >> ~/.aws/credentials
+            fi
+          fi
+
+          for dir in ${{ inputs.pattern }}; do
+            if [ -d "$dir" ]; then
+              mkdir -p "$dir/secrets"
+              cp ~/.aws/credentials "$dir/secrets/aws-creds"
+            fi
+          done
+
+      - name: Resolve GitHub credentials mode
+        if: inputs.github
+        id: github-auth
+        env:
+          GH_APP_ID: ${{ inputs.gh-app-id }}
+          GH_APP_KEY: ${{ secrets.GH_APP_KEY }}
+          GH_PROVIDER_TOKEN: ${{ secrets.GH_PROVIDER_TOKEN }}
+          GITHUB_AUTH_MODE: ${{ inputs.github-auth-mode }}
+        run: |
+          has_app=false
+          has_token=false
+
+          if [ -n "$GH_APP_ID" ] && [ -n "$GH_APP_KEY" ]; then
+            has_app=true
+          fi
+
+          if [ -n "$GH_PROVIDER_TOKEN" ]; then
+            has_token=true
+          fi
+
+          case "$GITHUB_AUTH_MODE" in
+            auto)
+              if [ "$has_app" = true ] && [ "$has_token" = true ]; then
+                echo "Both GitHub App credentials and GH_PROVIDER_TOKEN are set; set github-auth-mode to app or token"
+                exit 1
+              fi
+              if [ "$has_app" = true ]; then
+                echo "mode=app" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+              if [ "$has_token" = true ]; then
+                echo "mode=token" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+              echo "github is enabled, but neither GitHub App credentials nor GH_PROVIDER_TOKEN were provided"
+              exit 1
+              ;;
+            app)
+              if [ "$has_app" != true ]; then
+                echo "gh-app-id and GH_APP_KEY must be set when github-auth-mode is app"
+                exit 1
+              fi
+              echo "mode=app" >> "$GITHUB_OUTPUT"
+              ;;
+            token)
+              if [ "$has_token" != true ]; then
+                echo "GH_PROVIDER_TOKEN must be set when github-auth-mode is token"
+                exit 1
+              fi
+              echo "mode=token" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "github-auth-mode must be one of: auto, app, token"
+              exit 1
+              ;;
+          esac
+
+      - name: Resolve GitHub App Installation
+        if: inputs.github && steps.github-auth.outputs.mode == 'app'
+        id: github-app
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ inputs.gh-app-id }}
+          private-key: ${{ secrets.GH_APP_KEY }}
+          owner: ${{ inputs.gh-owner || github.repository_owner }}
+
+      - name: Create GitHub Credentials
+        if: inputs.github
+        env:
+          GH_APP_ID: ${{ inputs.gh-app-id }}
+          GH_APP_INSTALLATION_ID: ${{ steps.github-app.outputs.installation-id }}
+          GH_APP_KEY: ${{ secrets.GH_APP_KEY }}
+          GH_AUTH_MODE: ${{ steps.github-auth.outputs.mode }}
+          GH_OWNER: ${{ inputs.gh-owner || github.repository_owner }}
+          GH_PROVIDER_TOKEN: ${{ secrets.GH_PROVIDER_TOKEN }}
+        run: |
+          if [ "$GH_AUTH_MODE" = "app" ]; then
+            if [ -z "$GH_APP_INSTALLATION_ID" ]; then
+              echo "Unable to resolve GitHub App installation ID"
+              exit 1
+            fi
+
+            # Normalize PEM input so secrets stored with literal '\n' escapes
+            # and secrets stored as multiline values both serialize correctly.
+            normalized_pem=$(printf '%b' "$GH_APP_KEY")
+            normalized_pem=${normalized_pem//$'\r'/}
+            github_creds=$(jq -cn \
+              --arg owner "$GH_OWNER" \
+              --arg app_id "$GH_APP_ID" \
+              --arg installation_id "$GH_APP_INSTALLATION_ID" \
+              --arg pem_file "$normalized_pem" \
+              '{owner:$owner, app_auth:[{id:$app_id, installation_id:$installation_id, pem_file:$pem_file}]}')
+          elif [ "$GH_AUTH_MODE" = "token" ]; then
+            github_creds=$(jq -cn \
+              --arg owner "$GH_OWNER" \
+              --arg token "$GH_PROVIDER_TOKEN" \
+              '{owner:$owner, token:$token}')
+          else
+            echo "Unsupported GitHub auth mode: $GH_AUTH_MODE"
+            exit 1
+          fi
+
+          for dir in ${{ inputs.pattern }}; do
+            if [ -d "$dir" ]; then
+              mkdir -p "$dir/secrets"
+              printf '%s' "$github_creds" > "$dir/secrets/github-creds"
+            fi
+          done
+
+      - name: Write AWS env vars to files
+        if: inputs.write-env-files && inputs.aws
+        run: |
+          for dir in ${{ inputs.pattern }}; do
+            if [ -d "$dir" ]; then
+              mkdir -p "$dir/env"
+              if [ -n "${{ inputs.aws-account-id }}" ]; then
+                printf '%s' "${{ inputs.aws-account-id }}" > "$dir/env/AWS_ACCOUNT_ID"
+              fi
+              printf '%s' "${{ inputs.aws-region }}" > "$dir/env/AWS_REGION"
+            fi
+          done
+
+      - name: Write custom env vars to files
+        if: inputs.write-env-files && inputs.env-vars
+        run: |
+          for dir in ${{ inputs.pattern }}; do
+            if [ -d "$dir" ]; then
+              mkdir -p "$dir/env"
+              echo '${{ inputs.env-vars }}' | jq -r 'to_entries[] | "\(.key)\t\(.value)"' | while IFS=$'\t' read -r key value; do
+                if ! echo "$key" | grep -qE '^[A-Za-z_][A-Za-z0-9_]*$'; then
+                  echo "ERROR: invalid env var name: '$key'" >&2
+                  exit 1
+                fi
+                printf '%s' "$value" > "$dir/env/$key"
+              done
+            fi
+          done
+
+      - name: Test
+        id: test
+        timeout-minutes: ${{ inputs.timeout-minutes }}
+        run: |
+          df -h
+          up test run ${{ inputs.pattern }} --e2e --skip-control-plane-cleanup 2>&1 | tee /tmp/e2e-test.log
+
+      - name: Upload e2e test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-test-log-${{ github.job }}
+          path: /tmp/e2e-test.log
+          if-no-files-found: ignore
+
+      - name: (Debug) Set debug resource types
+        if: always()
+        run: |
+          ROOT_RESOURCE_TYPE=""
+          DEBUG_TYPES=""
+
+          # Auto-discover root resource types from apis/**/definition.yaml files
+          for def_file in apis/*/definition.yaml; do
+            if [ -f "$def_file" ]; then
+              # Extract metadata.name which contains the full resource type (e.g., identitycenters.aws.hops.ops.com.ai)
+              DEF_NAME=$(yq '.metadata.name' "$def_file")
+              if [ -n "$DEF_NAME" ] && [ "$DEF_NAME" != "null" ]; then
+                echo "Discovered resource type from $def_file: $DEF_NAME"
+                if [ -z "$ROOT_RESOURCE_TYPE" ]; then
+                  ROOT_RESOURCE_TYPE="$DEF_NAME"
+                fi
+                if [ -z "$DEBUG_TYPES" ]; then
+                  DEBUG_TYPES="$DEF_NAME"
+                else
+                  DEBUG_TYPES="${DEBUG_TYPES},${DEF_NAME}"
+                fi
+              fi
+            fi
+          done
+
+          # Add user-provided debug resource types (expects JSON array)
+          USER_TYPES='${{ inputs.debug-resource-types }}'
+          if [ -n "$USER_TYPES" ]; then
+            # Parse JSON array and convert to comma-separated string
+            PARSED_TYPES=$(echo "$USER_TYPES" | jq -r 'if type == "array" then .[] else empty end' 2>/dev/null | paste -sd,)
+            if [ -n "$PARSED_TYPES" ]; then
+              # If no root resource type discovered from example, use first from debug-resource-types
+              if [ -z "$ROOT_RESOURCE_TYPE" ]; then
+                ROOT_RESOURCE_TYPE=$(echo "$PARSED_TYPES" | cut -d',' -f1)
+                echo "Using first debug resource type as root: $ROOT_RESOURCE_TYPE"
+              fi
+              if [ -n "$DEBUG_TYPES" ]; then
+                DEBUG_TYPES="${DEBUG_TYPES},${PARSED_TYPES}"
+              else
+                DEBUG_TYPES="$PARSED_TYPES"
+              fi
+            fi
+          fi
+
+          echo "ROOT_RESOURCE_TYPE=$ROOT_RESOURCE_TYPE" >> "$GITHUB_ENV"
+          echo "DEBUG_TYPES=$DEBUG_TYPES" >> "$GITHUB_ENV"
+          echo "Debug resource types: $DEBUG_TYPES"
+
+      - name: (Debug) Log namespace events
+        if: always()
+        run: |
+          if [ "${{ steps.test.outcome }}" = "success" ]; then
+            echo "Test passed, skipping debug output"
+            exit 0
+          fi
+          CLUSTER_NAME=$(kind get clusters | head -n1)
+          kind export kubeconfig --name "$CLUSTER_NAME"
+          echo "=== Namespace Events ==="
+          kubectl get events -n ${{ inputs.namespace }} --sort-by='.lastTimestamp' || true
+
+      - name: (Debug) Logs For Managed Resources
+        if: always()
+        run: |
+          if [ "${{ steps.test.outcome }}" = "success" ]; then
+            echo "Test passed, skipping debug output"
+            exit 0
+          fi
+          CLUSTER_NAME=$(kind get clusters | head -n1)
+          kind export kubeconfig --name "$CLUSTER_NAME"
+          echo "=== All Managed Resources ==="
+          MANAGED_OUTPUT=$(kubectl get managed -n ${{ inputs.namespace }} 2>/dev/null) || true
+          if [ -z "$MANAGED_OUTPUT" ]; then
+            echo "No managed resources found"
+            exit 0
+          fi
+          echo "$MANAGED_OUTPUT"
+          echo ""
+          echo "=== Resources not fully ready (SYNCED and READY not both True) ==="
+          FAILED_RESOURCES=$(echo "$MANAGED_OUTPUT" | awk 'NF && !/^NAME/ && !/True[[:space:]]+True/ {print $1}')
+          if [ -n "$FAILED_RESOURCES" ]; then
+            echo "$FAILED_RESOURCES" | while read -r resource; do
+              if [ "${{ inputs.debug-get-yaml }}" = "true" ]; then
+                echo ""
+                echo "=== $resource YAML ==="
+                kubectl get "$resource" -n ${{ inputs.namespace }} -o yaml || true
+              fi
+              if [ "${{ inputs.debug-describe }}" = "true" ]; then
+                echo ""
+                echo "=== $resource Describe ==="
+                kubectl describe "$resource" -n ${{ inputs.namespace }} || true
+              fi
+            done
+          else
+            echo "No failed resources found"
+          fi
+
+      - name: (Debug) Logs For Usages
+        if: always() && inputs.debug-usages
+        run: |
+          if [ "${{ steps.test.outcome }}" = "success" ]; then
+            echo "Test passed, skipping debug output"
+            exit 0
+          fi
+          CLUSTER_NAME=$(kind get clusters | head -n1)
+          kind export kubeconfig --name "$CLUSTER_NAME"
+          echo "=== Usages ==="
+          kubectl get usages.protection.crossplane.io -n ${{ inputs.namespace }} || true
+          echo ""
+          echo "=== Debugging usages.protection.crossplane.io ==="
+          kubectl get usages.protection.crossplane.io -n ${{ inputs.namespace }} --no-headers 2>/dev/null | awk '{print $1}' | while read -r usage; do
+            if [ -n "$usage" ]; then
+              if [ "${{ inputs.debug-get-yaml }}" = "true" ]; then
+                echo ""
+                echo "=== usage/$usage YAML ==="
+                kubectl get usages.protection.crossplane.io "$usage" -n ${{ inputs.namespace }} -o yaml || true
+              fi
+              if [ "${{ inputs.debug-describe }}" = "true" ]; then
+                echo ""
+                echo "=== usage/$usage Describe ==="
+                kubectl describe usages.protection.crossplane.io "$usage" -n ${{ inputs.namespace }} || true
+              fi
+            fi
+          done
+
+      - name: (Debug) Logs For Composite Resources
+        if: always()
+        run: |
+          if [ "${{ steps.test.outcome }}" = "success" ]; then
+            echo "Test passed, skipping debug output"
+            exit 0
+          fi
+          if [ -z "$DEBUG_TYPES" ]; then
+            echo "No debug resource types configured, skipping"
+            exit 0
+          fi
+          CLUSTER_NAME=$(kind get clusters | head -n1)
+          kind export kubeconfig --name "$CLUSTER_NAME"
+          echo "=== Debugging composite resources ==="
+          echo "$DEBUG_TYPES" | tr ',' '\n' | while read -r resource_type; do
+            if [ -n "$resource_type" ]; then
+              echo ""
+              echo "=== Checking $resource_type ==="
+              if kubectl get "$resource_type" -n ${{ inputs.namespace }} --no-headers 2>/dev/null | head -n1 | grep -q .; then
+                kubectl get "$resource_type" -n ${{ inputs.namespace }} --no-headers | awk '{print $1}' | while read -r name; do
+                  if [ -n "$name" ]; then
+                    if [ "${{ inputs.debug-get-yaml }}" = "true" ]; then
+                      echo ""
+                      echo "=== $resource_type/$name YAML ==="
+                      kubectl get "$resource_type" "$name" -n ${{ inputs.namespace }} -o yaml || true
+                    fi
+                    if [ "${{ inputs.debug-describe }}" = "true" ]; then
+                      echo ""
+                      echo "=== $resource_type/$name Describe ==="
+                      kubectl describe "$resource_type" "$name" -n ${{ inputs.namespace }} || true
+                    fi
+                  fi
+                done
+              else
+                echo "No $resource_type resources found"
+              fi
+            fi
+          done
+
+      - name: (Debug) Delete Test Resources
+        if: always()
+        run: |
+          if [ "${{ steps.test.outcome }}" = "success" ]; then
+            echo "Test passed, skipping delete - when tests pass, resources should be cleaned up normally"
+            exit 0
+          fi
+          if [ -z "$ROOT_RESOURCE_TYPE" ] && [ -z "$DEBUG_TYPES" ]; then
+            echo "No resource types discovered, skipping"
+            exit 0
+          fi
+          CLUSTER_NAME=$(kind get clusters | head -n1)
+          kind export kubeconfig --name "$CLUSTER_NAME"
+
+          # Delete root composite resource first (cascade will delete children)
+          if [ -n "$ROOT_RESOURCE_TYPE" ]; then
+            echo "=== Deleting root resource ($ROOT_RESOURCE_TYPE) ==="
+            kubectl get "$ROOT_RESOURCE_TYPE" -n ${{ inputs.namespace }} --no-headers 2>/dev/null | awk '{print $1}' | while read -r name; do
+              if [ -n "$name" ]; then
+                echo "Deleting $ROOT_RESOURCE_TYPE/$name"
+                kubectl delete "$ROOT_RESOURCE_TYPE" "$name" -n ${{ inputs.namespace }} || true
+              fi
+            done
+          fi
+
+          # Delete all debug resource types (catches sibling resources not cleaned up by cascade)
+          if [ -n "$DEBUG_TYPES" ]; then
+            echo ""
+            echo "=== Deleting debug resource types ==="
+            echo "$DEBUG_TYPES" | tr ',' '\n' | while read -r resource_type; do
+              if [ -n "$resource_type" ] && [ "$resource_type" != "$ROOT_RESOURCE_TYPE" ]; then
+                echo "--- Checking $resource_type ---"
+                kubectl get "$resource_type" -n ${{ inputs.namespace }} --no-headers 2>/dev/null | awk '{print $1}' | while read -r name; do
+                  if [ -n "$name" ]; then
+                    echo "Deleting $resource_type/$name"
+                    kubectl delete "$resource_type" "$name" -n ${{ inputs.namespace }} || true
+                  fi
+                done
+              fi
+            done
+          fi
+
+      - name: Wait for cleanup
+        id: cleanup
+        if: always() && !inputs.delete-extra-resources
+        timeout-minutes: ${{ inputs.cleanup-timeout-minutes }}
+        run: |
+          CLUSTER_NAME=$(kind get clusters | head -n1)
+          if [ -z "$CLUSTER_NAME" ]; then
+            echo "No kind cluster found, skipping cleanup"
+            exit 0
+          fi
+          kind export kubeconfig --name "$CLUSTER_NAME"
+          kubectl get usages.protection.crossplane.io -n ${{ inputs.namespace }} || true
+          kubectl get managed -n ${{ inputs.namespace }} || true
+          kubectl wait --for=delete --timeout=${{ inputs.cleanup-timeout-minutes }}m -n ${{ inputs.namespace }} --all managed || true
+
+      - name: Wait for cascade cleanup
+        if: always() && inputs.delete-extra-resources
+        timeout-minutes: ${{ inputs.cleanup-timeout-minutes }}
+        run: |
+          CLUSTER_NAME=$(kind get clusters | head -n1)
+          if [ -z "$CLUSTER_NAME" ]; then
+            echo "No kind cluster found, skipping"
+            exit 0
+          fi
+          kind export kubeconfig --name "$CLUSTER_NAME"
+
+          NS="${{ inputs.namespace }}"
+          EXTRA_TYPES='${{ inputs.delete-extra-resources }}'
+
+          # Collect the XR names of all extra resources so we can exclude their children
+          EXTRA_NAMES=""
+          for resource_type in $(echo "$EXTRA_TYPES" | jq -r '.[]'); do
+            NAMES=$(kubectl get "$resource_type" -n "$NS" --no-headers 2>/dev/null | awk '{print $1}') || true
+            for name in $NAMES; do
+              if [ -n "$EXTRA_NAMES" ]; then
+                EXTRA_NAMES="$EXTRA_NAMES,$name"
+              else
+                EXTRA_NAMES="$name"
+              fi
+            done
+          done
+
+          if [ -z "$EXTRA_NAMES" ]; then
+            echo "No extra resources found, waiting for all managed to be deleted"
+            while true; do
+              MANAGED=$(kubectl get managed -n "$NS" --no-headers 2>/dev/null) || true
+              if [ -z "$MANAGED" ]; then
+                echo "$(date '+%H:%M:%S') - No managed resources remaining"
+                break
+              fi
+              REMAINING_COUNT=$(echo "$MANAGED" | wc -l | tr -d ' ')
+              echo "$(date '+%H:%M:%S') - $REMAINING_COUNT resources remaining:"
+              echo "$MANAGED"
+              sleep 30
+            done
+          else
+            SELECTOR="crossplane.io/composite notin ($EXTRA_NAMES)"
+            echo "=== Waiting for cascade-deleted resources (excluding composites: $EXTRA_NAMES) ==="
+            echo "Label selector: $SELECTOR"
+
+            while true; do
+              REMAINING=$(kubectl get managed -n "$NS" -l "$SELECTOR" --no-headers 2>/dev/null) || true
+
+              if [ -z "$REMAINING" ]; then
+                echo "$(date '+%H:%M:%S') - All cascade-deleted resources are gone"
+                break
+              fi
+
+              REMAINING_COUNT=$(echo "$REMAINING" | wc -l | tr -d ' ')
+              echo "$(date '+%H:%M:%S') - $REMAINING_COUNT resources remaining:"
+              echo "$REMAINING"
+              sleep 30
+            done
+          fi
+
+      - name: Delete extra resources
+        if: always() && inputs.delete-extra-resources
+        timeout-minutes: ${{ inputs.delete-extra-resources-timeout-minutes }}
+        run: |
+          CLUSTER_NAME=$(kind get clusters | head -n1)
+          if [ -z "$CLUSTER_NAME" ]; then
+            echo "No kind cluster found, skipping"
+            exit 0
+          fi
+          kind export kubeconfig --name "$CLUSTER_NAME"
+
+          NS="${{ inputs.namespace }}"
+
+          EXTRA_TYPES='${{ inputs.delete-extra-resources }}'
+          echo "Deleting extra resource types: $EXTRA_TYPES"
+
+          for resource_type in $(echo "$EXTRA_TYPES" | jq -r '.[]'); do
+            if [ -n "$resource_type" ]; then
+              echo ""
+              echo "=== Deleting $resource_type resources ==="
+              kubectl delete "$resource_type" --all -n "$NS" || true
+            fi
+          done
+
+          echo ""
+          echo "=== Waiting for all managed resources to be deleted ==="
+
+          while true; do
+            MANAGED=$(kubectl get managed -n "$NS" --no-headers 2>/dev/null) || true
+
+            if [ -z "$MANAGED" ]; then
+              echo "$(date '+%H:%M:%S') - All managed resources deleted successfully"
+              break
+            fi
+
+            REMAINING_COUNT=$(echo "$MANAGED" | wc -l | tr -d ' ')
+            echo "$(date '+%H:%M:%S') - $REMAINING_COUNT resources remaining:"
+            echo "$MANAGED"
+            sleep 30
+          done
+
+      - name: (Debug) Log Remaining Managed Resources
+        if: always() && steps.cleanup.outcome != 'success'
+        run: |
+          CLUSTER_NAME=$(kind get clusters | head -n1)
+          kind export kubeconfig --name "$CLUSTER_NAME"
+          echo "=== Cleanup failed - listing remaining managed resources ==="
+          MANAGED_OUTPUT=$(kubectl get managed -n ${{ inputs.namespace }} 2>/dev/null) || true
+          if [ -z "$MANAGED_OUTPUT" ]; then
+            echo "No managed resources found"
+            exit 0
+          fi
+          echo "$MANAGED_OUTPUT"
+          echo ""
+          echo "=== Debugging all remaining resources ==="
+          REMAINING_RESOURCES=$(echo "$MANAGED_OUTPUT" | awk 'NF && !/^NAME/ {print $1}')
+          if [ -n "$REMAINING_RESOURCES" ]; then
+            echo "$REMAINING_RESOURCES" | while read -r resource; do
+              if [ "${{ inputs.debug-get-yaml }}" = "true" ]; then
+                echo ""
+                echo "=== $resource YAML ==="
+                kubectl get "$resource" -n ${{ inputs.namespace }} -o yaml || true
+              fi
+              if [ "${{ inputs.debug-describe }}" = "true" ]; then
+                echo ""
+                echo "=== $resource Describe ==="
+                kubectl describe "$resource" -n ${{ inputs.namespace }} || true
+              fi
+            done
+          fi
+
+      - name: (Debug) Log Remaining Usages
+        if: always() && steps.cleanup.outcome != 'success' && inputs.debug-usages
+        run: |
+          CLUSTER_NAME=$(kind get clusters | head -n1)
+          kind export kubeconfig --name "$CLUSTER_NAME"
+          echo "=== Usages ==="
+          kubectl get usages.protection.crossplane.io -n ${{ inputs.namespace }} || true
+          echo ""
+          echo "=== Debugging usages.protection.crossplane.io ==="
+          kubectl get usages.protection.crossplane.io -n ${{ inputs.namespace }} --no-headers 2>/dev/null | awk '{print $1}' | while read -r usage; do
+            if [ -n "$usage" ]; then
+              if [ "${{ inputs.debug-get-yaml }}" = "true" ]; then
+                echo ""
+                echo "=== usage/$usage YAML ==="
+                kubectl get usages.protection.crossplane.io "$usage" -n ${{ inputs.namespace }} -o yaml || true
+              fi
+              if [ "${{ inputs.debug-describe }}" = "true" ]; then
+                echo ""
+                echo "=== usage/$usage Describe ==="
+                kubectl describe usages.protection.crossplane.io "$usage" -n ${{ inputs.namespace }} || true
+              fi
+            fi
+          done
+
+      - name: (Debug) Log Remaining Composite Resources
+        if: always() && steps.cleanup.outcome != 'success'
+        run: |
+          if [ -z "$DEBUG_TYPES" ]; then
+            echo "No debug resource types configured, skipping"
+            exit 0
+          fi
+          CLUSTER_NAME=$(kind get clusters | head -n1)
+          kind export kubeconfig --name "$CLUSTER_NAME"
+          echo "=== Debugging composite resources ==="
+          echo "$DEBUG_TYPES" | tr ',' '\n' | while read -r resource_type; do
+            if [ -n "$resource_type" ]; then
+              echo ""
+              echo "=== Checking $resource_type ==="
+              if kubectl get "$resource_type" -n ${{ inputs.namespace }} --no-headers 2>/dev/null | head -n1 | grep -q .; then
+                kubectl get "$resource_type" -n ${{ inputs.namespace }} --no-headers | awk '{print $1}' | while read -r name; do
+                  if [ -n "$name" ]; then
+                    if [ "${{ inputs.debug-get-yaml }}" = "true" ]; then
+                      echo ""
+                      echo "=== $resource_type/$name YAML ==="
+                      kubectl get "$resource_type" "$name" -n ${{ inputs.namespace }} -o yaml || true
+                    fi
+                    if [ "${{ inputs.debug-describe }}" = "true" ]; then
+                      echo ""
+                      echo "=== $resource_type/$name Describe ==="
+                      kubectl describe "$resource_type" "$name" -n ${{ inputs.namespace }} || true
+                    fi
+                  fi
+                done
+              else
+                echo "No $resource_type resources found"
+              fi
+            fi
+          done

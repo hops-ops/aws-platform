@@ -1,0 +1,52 @@
+# code: language=yaml
+#
+# ObserveStack
+#
+
+{{- if $state.platform.render.observe }}
+{{- $p := $state.platform }}
+{{- $eff := $state.spec.effective }}
+{{- $pt := $eff.config.observe.passthrough }}
+{{- $skip := list "enabled" "aws" }}
+{{- $aws := $pt.aws | default dict }}
+---
+apiVersion: aws.hops.ops.com.ai/v1alpha1
+kind: ObserveStack
+metadata:
+  name: {{ $p.name }}-observe
+  annotations:
+    {{ setResourceNameAnnotation "observe" }}
+  labels: {{ $p.labels | toJson }}
+spec:
+  managementPolicies: {{ toJson $p.managementPolicies }}
+  clusterName: {{ $p.clusterName }}
+  labels: {{ $p.labels | toJson }}
+  helmProviderConfigRef:
+    name: {{ $p.helmProviderConfig.name }}
+    kind: {{ $p.helmProviderConfig.kind }}
+  kubernetesProviderConfigRef:
+    name: {{ $p.kubernetesProviderConfig.name }}
+    kind: {{ $p.kubernetesProviderConfig.kind }}
+  awsProviderConfigRef:
+    name: {{ $p.providerConfig.name }}
+    kind: {{ $p.providerConfig.kind }}
+  aws:
+    region: {{ $aws.region | default $p.region }}
+    {{- if $eff.permissionsBoundary }}
+    permissionsBoundaryArn: {{ $eff.permissionsBoundary | quote }}
+    {{- end }}
+    tags:
+      {{- toYaml $p.tags | nindent 6 }}
+    {{- range $k, $v := $aws }}
+    {{- if and (ne $k "region") (ne $k "tags") (ne $k "permissionsBoundaryArn") (ne $v nil) }}
+    {{ $k }}:
+      {{- toYaml $v | nindent 6 }}
+    {{- end }}
+    {{- end }}
+  {{- range $k, $v := $pt }}
+  {{- if and (not (has $k $skip)) (ne $v nil) }}
+  {{ $k }}:
+    {{- toYaml $v | nindent 4 }}
+  {{- end }}
+  {{- end }}
+{{- end }}

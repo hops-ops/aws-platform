@@ -1,15 +1,11 @@
 # code: language=yaml
-# yaml-language-server: $schema=../../.up/json/models/index.schema.json
 #
-# Observed State: Stacks
-# =======================
-# Extracts readiness from all composed stack XRDs.
+# Observed State: composed stacks
+#
 
 {{- $raw := $.observed.resources | default dict }}
-
-# Helper: check Ready condition on a resource
 {{- $stacks := dict }}
-{{- range $stackName := list "base" "secret" "dns" "gitops" "crossplane" "istio" "knative" "psql" "observe" }}
+{{- range $stackName := list "crossplane" "dns" "cert" "secret" "gitops" "lbc" "gateway" "istio" "knative" "psql" "observe" "auth" }}
   {{- $entry := get $raw $stackName | default dict }}
   {{- $resource := $entry.resource | default dict }}
   {{- $status := $resource.status | default dict }}
@@ -19,8 +15,7 @@
       {{- $ready = true }}
     {{- end }}
   {{- end }}
-  {{- $stacks = set $stacks $stackName (dict "ready" $ready "status" $status) }}
+  {{- $stacks = set $stacks $stackName (dict "ready" $ready) }}
 {{- end }}
 
-# Set observed.stacks
 {{- $state = set $state "observed" (merge $state.observed (dict "stacks" $stacks)) }}

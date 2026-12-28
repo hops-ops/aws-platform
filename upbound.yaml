@@ -11,32 +11,76 @@ spec:
   - apiVersion: pkg.crossplane.io/v1
     kind: Configuration
     package: ghcr.io/hops-ops/aws-auto-eks-cluster
-    version: '>=v0.1.0'
+    version: '>=v2.2.2'
   - apiVersion: pkg.crossplane.io/v1
     kind: Configuration
-    package: ghcr.io/hops-ops/aws-platform-config
-    version: '>=v0.1.0'
+    package: ghcr.io/hops-ops/aws-eks-cluster
+    version: '>=v0.10.1'
+  - apiVersion: pkg.crossplane.io/v1
+    kind: Configuration
+    package: ghcr.io/hops-ops/aws-crossplane-stack
+    version: '>=v1.39.0'
+  - apiVersion: pkg.crossplane.io/v1
+    kind: Configuration
+    package: ghcr.io/hops-ops/aws-dns-stack
+    version: '>=v1.6.0'
+  - apiVersion: pkg.crossplane.io/v1
+    kind: Configuration
+    package: ghcr.io/hops-ops/cert-stack
+    version: '>=v0.5.1'
+  - apiVersion: pkg.crossplane.io/v1
+    kind: Configuration
+    package: ghcr.io/hops-ops/secret-stack
+    version: '>=v1.2.0'
+  - apiVersion: pkg.crossplane.io/v1
+    kind: Configuration
+    package: ghcr.io/hops-ops/gitops-stack
+    version: '>=v0.18.3'
+  - apiVersion: pkg.crossplane.io/v1
+    kind: Configuration
+    package: ghcr.io/hops-ops/aws-lbc-stack
+    version: '>=v1.8.0'
+  - apiVersion: pkg.crossplane.io/v1
+    kind: Configuration
+    package: ghcr.io/hops-ops/aws-observe-stack
+    version: '>=v2.26.0'
+  - apiVersion: pkg.crossplane.io/v1
+    kind: Configuration
+    package: ghcr.io/hops-ops/istio-stack
+    version: '>=v1.4.3'
+  - apiVersion: pkg.crossplane.io/v1
+    kind: Configuration
+    package: ghcr.io/hops-ops/knative-stack
+    version: '>=v1.8.0'
+  - apiVersion: pkg.crossplane.io/v1
+    kind: Configuration
+    package: ghcr.io/hops-ops/psql-stack
+    version: '>=v0.30.0'
+  - apiVersion: pkg.crossplane.io/v1
+    kind: Configuration
+    package: ghcr.io/hops-ops/gateway-api-stack
+    version: '>=v0.4.1'
   description: |
-    Platform XRD - Creates an AWS EKS cluster and configures it with optional
-    stacks for base infrastructure, secrets, DNS, GitOps, Crossplane, Istio,
-    Knative, PostgreSQL, and observability.
+    Platform XRD. Creates an AWS EKS development platform by composing the
+    current hops-ops cluster and stack APIs. Choose EKS Auto Mode or
+    Karpenter on Fargate, then enable optional stacks as needed.
   license: Apache-2.0
   maintainer: Patrick Lee Scott <pat@patscott.io>
   readme: |
     # aws-platform
 
-    Creates a complete AWS EKS platform by composing:
-    - **AutoEKSCluster** - EKS cluster with Auto Mode
-    - **BaseStack** - AWS Load Balancer Controller
-    - **SecretStack** - External Secrets with AWS Pod Identity
-    - **DNSStack** - ExternalDNS + CertManager
-    - **GitopsStack** - ArgoCD + GitHub repo
-    - **CrossplaneStack** - Crossplane core + providers
-    - **IstioStack** - Istio service mesh
-    - **KnativeStack** - Knative Serving/Eventing
-    - **PSQLStack** - StackGres + Atlas Operator
-    - **ObserveStack** - Prometheus, Loki, Tempo, Grafana
+    Creates a complete AWS EKS platform by composing current hops-ops APIs:
 
-    Each stack is independently enabled via `spec.config.<stack>.enabled`.
+    - **AutoEKSCluster** or **EKSCluster** — EKS Auto Mode, or Karpenter on Fargate
+    - **CrossplaneStack** — Crossplane core
+    - **DNSStack** — ExternalDNS and Route53 DNS-01 plumbing
+    - **CertStack** — cert-manager
+    - **SecretStack** — External Secrets
+    - **GitopsStack** — ArgoCD and a GitHub GitOps repository
+    - Optional: LBCStack, GatewayAPIStack, IstioStack, KnativeStack, PSQLStack, ObserveStack, AuthStack
+    AuthStack is composed when enabled, but auth-stack is not a package dependency
+    because it currently constrains psql-stack to ^v0.21.1.
+
+    Core stacks are enabled by default. Optional stacks use `spec.config.<stack>.enabled`.
   repository: ghcr.io/hops-ops/aws-platform
   source: github.com/hops-ops/aws-platform

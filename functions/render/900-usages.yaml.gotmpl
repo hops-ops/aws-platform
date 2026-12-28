@@ -1,0 +1,104 @@
+# code: language=yaml
+#
+# Deletion ordering: stacks before cluster, dns before cert, istio before gateway, knative before istio
+#
+
+{{- $p := $state.platform }}
+{{- $obs := $state.observed }}
+{{- $render := $p.render }}
+
+{{- $clusterReady := $obs.cluster.ready }}
+
+{{- range $stackName := list "crossplane" "cert" "secret" "gitops" "lbc" "gateway" "psql" "observe" "auth" "dns" "istio" "knative" }}
+  {{- if and $clusterReady (get $render $stackName) (get $obs.stacks $stackName).ready }}
+---
+apiVersion: protection.crossplane.io/v1beta1
+kind: Usage
+metadata:
+  name: {{ $p.name }}-delete-{{ $stackName }}-before-cluster
+  annotations:
+    {{ setResourceNameAnnotation (printf "delete-%s-before-cluster" $stackName) }}
+  labels: {{ $p.labels | toJson }}
+spec:
+  replayDeletion: true
+  of:
+    apiVersion: {{ if eq $p.clusterType "karpenter" }}aws.hops.ops.com.ai/v1alpha1{{ else }}aws.hops.ops.com.ai/v1alpha1{{ end }}
+    kind: {{ if eq $p.clusterType "karpenter" }}EKSCluster{{ else }}AutoEKSCluster{{ end }}
+    resourceRef:
+      name: {{ $p.name }}
+  by:
+    apiVersion: {{ if or (eq $stackName "crossplane") (eq $stackName "dns") (eq $stackName "lbc") (eq $stackName "observe") }}aws.hops.ops.com.ai/v1alpha1{{ else }}hops.ops.com.ai/v1alpha1{{ end }}
+    kind: {{ if eq $stackName "crossplane" }}CrossplaneStack{{ else if eq $stackName "cert" }}CertStack{{ else if eq $stackName "secret" }}SecretStack{{ else if eq $stackName "gitops" }}GitopsStack{{ else if eq $stackName "lbc" }}LBCStack{{ else if eq $stackName "gateway" }}GatewayAPIStack{{ else if eq $stackName "psql" }}PSQLStack{{ else if eq $stackName "observe" }}ObserveStack{{ else if eq $stackName "auth" }}AuthStack{{ else if eq $stackName "dns" }}DNSStack{{ else if eq $stackName "istio" }}IstioStack{{ else }}KnativeStack{{ end }}
+    resourceRef:
+      name: {{ $p.name }}-{{ $stackName }}
+  {{- end }}
+{{- end }}
+
+{{- if and $render.dns $obs.stacks.dns.ready $obs.stacks.cert.ready }}
+---
+apiVersion: protection.crossplane.io/v1beta1
+kind: Usage
+metadata:
+  name: {{ $p.name }}-delete-dns-before-cert
+  annotations:
+    {{ setResourceNameAnnotation "delete-dns-before-cert" }}
+  labels: {{ $p.labels | toJson }}
+spec:
+  replayDeletion: true
+  of:
+    apiVersion: hops.ops.com.ai/v1alpha1
+    kind: CertStack
+    resourceRef:
+      name: {{ $p.name }}-cert
+  by:
+    apiVersion: aws.hops.ops.com.ai/v1alpha1
+    kind: DNSStack
+    resourceRef:
+      name: {{ $p.name }}-dns
+{{- end }}
+
+{{- if and $render.istio $obs.stacks.istio.ready $obs.stacks.gateway.ready }}
+---
+apiVersion: protection.crossplane.io/v1beta1
+kind: Usage
+metadata:
+  name: {{ $p.name }}-delete-istio-before-gateway
+  annotations:
+    {{ setResourceNameAnnotation "delete-istio-before-gateway" }}
+  labels: {{ $p.labels | toJson }}
+spec:
+  replayDeletion: true
+  of:
+    apiVersion: hops.ops.com.ai/v1alpha1
+    kind: GatewayAPIStack
+    resourceRef:
+      name: {{ $p.name }}-gateway
+  by:
+    apiVersion: hops.ops.com.ai/v1alpha1
+    kind: IstioStack
+    resourceRef:
+      name: {{ $p.name }}-istio
+{{- end }}
+
+{{- if and $render.knative $obs.stacks.knative.ready $obs.stacks.istio.ready }}
+---
+apiVersion: protection.crossplane.io/v1beta1
+kind: Usage
+metadata:
+  name: {{ $p.name }}-delete-knative-before-istio
+  annotations:
+    {{ setResourceNameAnnotation "delete-knative-before-istio" }}
+  labels: {{ $p.labels | toJson }}
+spec:
+  replayDeletion: true
+  of:
+    apiVersion: hops.ops.com.ai/v1alpha1
+    kind: IstioStack
+    resourceRef:
+      name: {{ $p.name }}-istio
+  by:
+    apiVersion: hops.ops.com.ai/v1alpha1
+    kind: KnativeStack
+    resourceRef:
+      name: {{ $p.name }}-knative
+{{- end }}

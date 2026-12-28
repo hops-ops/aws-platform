@@ -16,19 +16,27 @@ spec:
       openAPIV3Schema:
         type: object
         description: |
-          Platform creates an AWS EKS cluster and configures it with a set of
-          optional stacks (base, secret, dns, gitops, crossplane, istio, knative,
-          psql, observe). Each stack can be enabled independently via the config
-          section.
+          Platform creates an AWS EKS cluster and configures it as a hops
+          development platform. Choose EKS Auto Mode or Karpenter on Fargate,
+          then enable the current hops-ops stacks.
         required: [spec]
         properties:
           spec:
             type: object
             required: [clusterName, region, accountId]
+            x-kubernetes-validations:
+            - rule: "(has(self.config) && has(self.config.gitops) && has(self.config.gitops.enabled) && !self.config.gitops.enabled) || (has(self.config) && has(self.config.gitops) && has(self.config.gitops.repository) && has(self.config.gitops.repository.org) && self.config.gitops.repository.org != '')"
+              message: spec.config.gitops.repository.org is required when GitOps is enabled
+            - rule: "(has(self.config) && has(self.config.dns) && has(self.config.dns.enabled) && !self.config.dns.enabled) || (has(self.config) && has(self.config.dns) && has(self.config.dns.certManager) && has(self.config.dns.certManager.enabled) && !self.config.dns.certManager.enabled) || (has(self.config) && has(self.config.dns) && has(self.config.dns.clusterIssuer) && has(self.config.dns.clusterIssuer.email) && self.config.dns.clusterIssuer.email != '')"
+              message: spec.config.dns.clusterIssuer.email is required when DNS cert-manager integration is enabled
+            - rule: "!has(self.config) || !has(self.config.auth) || !has(self.config.auth.enabled) || !self.config.auth.enabled || (has(self.config.auth.domain) && has(self.config.auth.database))"
+              message: spec.config.auth.domain and spec.config.auth.database are required when Auth is enabled
+            - rule: "!has(self.config) || !has(self.config.knative) || !has(self.config.knative.enabled) || !self.config.knative.enabled || !has(self.config.istio) || !has(self.config.istio.enabled) || self.config.istio.enabled"
+              message: spec.config.istio.enabled must be true when Knative is enabled
             properties:
               clusterName:
                 type: string
-                description: Name of the EKS cluster.
+                description: Name of the EKS cluster. Also used as the default Helm and Kubernetes ProviderConfig name.
               region:
                 type: string
                 description: AWS region.
@@ -37,7 +45,7 @@ spec:
                 description: AWS account ID (12-digit).
               permissionsBoundary:
                 type: string
-                description: IAM permissions boundary ARN applied to all IAM roles.
+                description: IAM permissions boundary ARN applied to created roles.
               managementPolicies:
                 type: array
                 items:
@@ -49,42 +57,91 @@ spec:
                 additionalProperties:
                   type: string
                 x-kubernetes-preserve-unknown-fields: true
-                description: Custom labels applied to all composed resources.
+                description: Custom labels applied to composed resources.
               tags:
                 type: object
                 additionalProperties:
                   type: string
                 x-kubernetes-preserve-unknown-fields: true
-                description: Custom AWS tags applied to all composed resources.
+                description: Custom AWS tags applied to composed AWS resources.
               providerConfigRef:
                 type: object
                 description: AWS ProviderConfig reference on the management cluster.
                 properties:
                   name:
                     type: string
+                    default: default
                   kind:
                     type: string
                     enum: [ProviderConfig, ClusterProviderConfig]
                     default: ProviderConfig
               cluster:
                 type: object
-                description: AutoEKSCluster configuration. All AutoEKSCluster spec fields are accepted.
+                description: |
+                  Cluster selection and pass-through configuration.
+                  type=auto composes AutoEKSCluster. type=karpenter composes EKSCluster
+                  (Fargate bootstrap plus Karpenter). Remaining fields are forwarded
+                  to the selected cluster XR.
                 x-kubernetes-preserve-unknown-fields: true
                 properties:
+                  type:
+                    type: string
+                    description: Cluster implementation. Defaults to auto (EKS Auto Mode).
+                    enum: [auto, karpenter]
+                    default: auto
                   version:
                     type: string
-                    default: "1.31"
-                    description: Kubernetes version.
-              config:
-                type: object
-                description: Stack configurations. Each stack has an enabled toggle.
-                properties:
-                  base:
+                    description: Kubernetes version. Defaults to 1.35.
+                    default: "1.35"
+                  subnetIds:
+                    type: array
+                    items:
+                      type: string
+                  subnetSelector:
                     type: object
                     x-kubernetes-preserve-unknown-fields: true
-                    description: |
-                      BaseStack - AWS Load Balancer Controller with Pod Identity.
-                      Deployed first. Enabled by default.
+                  publicAccess:
+                    type: boolean
+                  privateAccess:
+                    type: boolean
+                  adminRoleArn:
+                    type: string
+              config:
+                type: object
+                description: Stack toggles and pass-through configuration.
+                properties:
+                  crossplane:
+                    type: object
+                    x-kubernetes-preserve-unknown-fields: true
+                    description: CrossplaneStack. Enabled by default.
+                    properties:
+                      enabled:
+                        type: boolean
+                        default: true
+                  dns:
+                    type: object
+                    x-kubernetes-preserve-unknown-fields: true
+                    description: DNSStack (ExternalDNS and Route53 DNS-01). Enabled by default.
+                    properties:
+                      enabled:
+                        type: boolean
+                        default: true
+                      certManager:
+                        type: object
+                        x-kubernetes-preserve-unknown-fields: true
+                        properties:
+                          enabled:
+                            type: boolean
+                      clusterIssuer:
+                        type: object
+                        x-kubernetes-preserve-unknown-fields: true
+                        properties:
+                          email:
+                            type: string
+                  cert:
+                    type: object
+                    x-kubernetes-preserve-unknown-fields: true
+                    description: CertStack (cert-manager). Enabled by default.
                     properties:
                       enabled:
                         type: boolean
@@ -92,49 +149,46 @@ spec:
                   secret:
                     type: object
                     x-kubernetes-preserve-unknown-fields: true
-                    description: |
-                      SecretStack - external-secrets with AWS Pod Identity for
-                      Secrets Manager and SSM Parameter Store access.
+                    description: SecretStack (External Secrets). Enabled by default.
                     properties:
                       enabled:
                         type: boolean
-                        default: false
-                  dns:
-                    type: object
-                    x-kubernetes-preserve-unknown-fields: true
-                    description: |
-                      DNSStack - ExternalDNS, CertManager, and ClusterIssuer
-                      for DNS automation and TLS certificates.
-                    properties:
-                      enabled:
-                        type: boolean
-                        default: false
+                        default: true
                   gitops:
                     type: object
                     x-kubernetes-preserve-unknown-fields: true
-                    description: |
-                      GitopsStack - ArgoCD with GitHub repository creation
-                      and GitOps workflow setup.
+                    description: GitopsStack (ArgoCD). Enabled by default. repository.org is required when enabled.
                     properties:
                       enabled:
                         type: boolean
-                        default: false
-                  crossplane:
+                        default: true
+                      repository:
+                        type: object
+                        x-kubernetes-preserve-unknown-fields: true
+                        properties:
+                          org:
+                            type: string
+                  lbc:
                     type: object
                     x-kubernetes-preserve-unknown-fields: true
                     description: |
-                      CrossplaneStack - Crossplane core with AWS, Kubernetes,
-                      Helm, and GitHub providers.
+                      LBCStack (AWS Load Balancer Controller). Defaults to enabled
+                      for Karpenter clusters and disabled for Auto Mode, which
+                      already includes load balancing.
                     properties:
                       enabled:
                         type: boolean
-                        default: false
+                  gateway:
+                    type: object
+                    x-kubernetes-preserve-unknown-fields: true
+                    description: GatewayAPIStack. Enabled automatically when Istio is enabled.
+                    properties:
+                      enabled:
+                        type: boolean
                   istio:
                     type: object
                     x-kubernetes-preserve-unknown-fields: true
-                    description: |
-                      IstioStack - Istio service mesh (istio-base, istiod, gateways).
-                      Must be enabled before knative.
+                    description: IstioStack. Disabled by default. Requires Gateway API CRDs.
                     properties:
                       enabled:
                         type: boolean
@@ -142,9 +196,7 @@ spec:
                   knative:
                     type: object
                     x-kubernetes-preserve-unknown-fields: true
-                    description: |
-                      KnativeStack - Knative Operator with Serving and Eventing.
-                      Requires istio to be enabled.
+                    description: KnativeStack. Disabled by default. Requires Istio.
                     properties:
                       enabled:
                         type: boolean
@@ -152,9 +204,7 @@ spec:
                   psql:
                     type: object
                     x-kubernetes-preserve-unknown-fields: true
-                    description: |
-                      PSQLStack - StackGres operator and Atlas Operator for
-                      PostgreSQL management.
+                    description: PSQLStack. Disabled by default.
                     properties:
                       enabled:
                         type: boolean
@@ -162,22 +212,34 @@ spec:
                   observe:
                     type: object
                     x-kubernetes-preserve-unknown-fields: true
-                    description: |
-                      ObserveStack (AWS) - Prometheus, Loki, Tempo, k8s-monitoring,
-                      Grafana Operator with AWS Pod Identity for OpenCost.
+                    description: ObserveStack. Disabled by default.
                     properties:
                       enabled:
                         type: boolean
                         default: false
+                  auth:
+                    type: object
+                    x-kubernetes-preserve-unknown-fields: true
+                    description: AuthStack (Zitadel). Disabled by default. Requires domain and database when enabled.
+                    properties:
+                      enabled:
+                        type: boolean
+                        default: false
+                      domain:
+                        type: string
+                      database:
+                        type: object
+                        x-kubernetes-preserve-unknown-fields: true
           status:
             type: object
-            x-kubernetes-preserve-unknown-fields: true
             properties:
               ready:
                 type: boolean
               cluster:
                 type: object
                 properties:
+                  type:
+                    type: string
                   ready:
                     type: boolean
                   endpoint:
@@ -186,49 +248,8 @@ spec:
                     type: string
               stacks:
                 type: object
-                properties:
-                  base:
-                    type: object
-                    properties:
-                      ready:
-                        type: boolean
-                  secret:
-                    type: object
-                    properties:
-                      ready:
-                        type: boolean
-                  dns:
-                    type: object
-                    properties:
-                      ready:
-                        type: boolean
-                  gitops:
-                    type: object
-                    properties:
-                      ready:
-                        type: boolean
-                  crossplane:
-                    type: object
-                    properties:
-                      ready:
-                        type: boolean
-                  istio:
-                    type: object
-                    properties:
-                      ready:
-                        type: boolean
-                  knative:
-                    type: object
-                    properties:
-                      ready:
-                        type: boolean
-                  psql:
-                    type: object
-                    properties:
-                      ready:
-                        type: boolean
-                  observe:
-                    type: object
-                    properties:
-                      ready:
-                        type: boolean
+                additionalProperties:
+                  type: object
+                  properties:
+                    ready:
+                      type: boolean

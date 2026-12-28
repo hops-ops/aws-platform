@@ -1,0 +1,15 @@
+apiVersion: aws.hops.ops.com.ai/v1alpha1
+kind: AutoEKSCluster
+metadata:
+  name: prod
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: cluster
+status:
+  conditions:
+    - type: Ready
+      status: "True"
+    - type: Synced
+      status: "True"
+  clusterEndpoint: https://example.gr7.us-east-1.eks.amazonaws.com
+  oidc: oidc.eks.us-east-1.amazonaws.com/id/EXAMPLE
