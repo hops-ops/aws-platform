@@ -55,7 +55,7 @@ spec:
   - apiVersion: pkg.crossplane.io/v1
     kind: Configuration
     package: ghcr.io/hops-ops/psql-stack
-    version: '>=v0.30.0'
+    version: '>=v0.31.0'
   - apiVersion: pkg.crossplane.io/v1
     kind: Configuration
     package: ghcr.io/hops-ops/gateway-api-stack

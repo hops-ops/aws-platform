@@ -33,6 +33,6 @@ spec:
   - configuration: ghcr.io/hops-ops/knative-stack
     version: ">=v1.9.0"
   - configuration: ghcr.io/hops-ops/psql-stack
-    version: ">=v0.30.0"
+    version: ">=v0.31.0"
   - configuration: ghcr.io/hops-ops/gateway-api-stack
     version: ">=v0.4.1"
