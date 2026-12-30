@@ -29,7 +29,7 @@ spec:
   - configuration: ghcr.io/hops-ops/aws-observe-stack
     version: ">=v2.27.1"
   - configuration: ghcr.io/hops-ops/istio-stack
-    version: ">=v1.4.3"
+    version: ">=v1.5.0"
   - configuration: ghcr.io/hops-ops/knative-stack
     version: ">=v1.9.0"
   - configuration: ghcr.io/hops-ops/psql-stack
