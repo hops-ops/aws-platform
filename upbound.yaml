@@ -43,7 +43,7 @@ spec:
   - apiVersion: pkg.crossplane.io/v1
     kind: Configuration
     package: ghcr.io/hops-ops/aws-observe-stack
-    version: '>=v2.28.0'
+    version: '>=v2.29.0'
   - apiVersion: pkg.crossplane.io/v1
     kind: Configuration
     package: ghcr.io/hops-ops/istio-stack
