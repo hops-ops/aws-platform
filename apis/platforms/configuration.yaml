@@ -15,7 +15,7 @@ spec:
   - configuration: ghcr.io/hops-ops/aws-eks-cluster
     version: ">=v0.10.1"
   - configuration: ghcr.io/hops-ops/aws-crossplane-stack
-    version: ">=v1.39.0"
+    version: ">=v1.40.0"
   - configuration: ghcr.io/hops-ops/aws-dns-stack
     version: ">=v1.6.0"
   - configuration: ghcr.io/hops-ops/cert-stack
