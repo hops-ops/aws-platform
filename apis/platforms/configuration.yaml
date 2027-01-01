@@ -21,7 +21,7 @@ spec:
   - configuration: ghcr.io/hops-ops/cert-stack
     version: ">=v0.5.1"
   - configuration: ghcr.io/hops-ops/secret-stack
-    version: ">=v1.2.0"
+    version: ">=v1.2.2"
   - configuration: ghcr.io/hops-ops/gitops-stack
     version: ">=v0.18.5"
   - configuration: ghcr.io/hops-ops/aws-lbc-stack
