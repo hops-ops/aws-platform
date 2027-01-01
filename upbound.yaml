@@ -39,7 +39,7 @@ spec:
   - apiVersion: pkg.crossplane.io/v1
     kind: Configuration
     package: ghcr.io/hops-ops/aws-lbc-stack
-    version: '>=v1.8.0'
+    version: '>=v1.9.0'
   - apiVersion: pkg.crossplane.io/v1
     kind: Configuration
     package: ghcr.io/hops-ops/aws-observe-stack
