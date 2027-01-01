@@ -59,7 +59,7 @@ spec:
   - apiVersion: pkg.crossplane.io/v1
     kind: Configuration
     package: ghcr.io/hops-ops/gateway-api-stack
-    version: '>=v0.4.1'
+    version: '>=v0.4.2'
   description: |
     Platform XRD. Creates an AWS EKS development platform by composing the
     current hops-ops cluster and stack APIs. Choose EKS Auto Mode or
