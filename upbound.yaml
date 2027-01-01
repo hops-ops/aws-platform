@@ -27,7 +27,7 @@ spec:
   - apiVersion: pkg.crossplane.io/v1
     kind: Configuration
     package: ghcr.io/hops-ops/cert-stack
-    version: '>=v0.5.1'
+    version: '>=v0.5.2'
   - apiVersion: pkg.crossplane.io/v1
     kind: Configuration
     package: ghcr.io/hops-ops/secret-stack
