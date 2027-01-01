@@ -35,7 +35,7 @@ spec:
   - apiVersion: pkg.crossplane.io/v1
     kind: Configuration
     package: ghcr.io/hops-ops/gitops-stack
-    version: '>=v0.18.3'
+    version: '>=v0.18.5'
   - apiVersion: pkg.crossplane.io/v1
     kind: Configuration
     package: ghcr.io/hops-ops/aws-lbc-stack
