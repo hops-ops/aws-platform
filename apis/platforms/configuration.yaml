@@ -23,7 +23,7 @@ spec:
   - configuration: ghcr.io/hops-ops/secret-stack
     version: ">=v1.2.0"
   - configuration: ghcr.io/hops-ops/gitops-stack
-    version: ">=v0.18.3"
+    version: ">=v0.18.5"
   - configuration: ghcr.io/hops-ops/aws-lbc-stack
     version: ">=v1.8.0"
   - configuration: ghcr.io/hops-ops/aws-observe-stack
